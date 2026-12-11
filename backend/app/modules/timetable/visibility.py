@@ -1,0 +1,221 @@
+"""Which timetable lessons a student is allowed to see."""
+
+from dataclasses import dataclass, field
+
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.db.models.academic_structure import Class, Subject
+from app.db.models.attendance import Timetable, UniversityCourseEnrollment
+from app.db.models.courses import CourseOffering
+from app.db.models.enrollment import Enrollment, StudentSubjectRegistration
+from app.db.models.teachers import TeacherAssignment
+from app.modules.academic_calendar.service import get_institution_type_code
+from app.modules.curriculum.rules import is_compatible_series_course
+
+_OPEN_OFFERINGS = {"ACTIVE", "PUBLISHED", "OPEN"}
+
+
+@dataclass
+class StudentTimetableScope:
+    student_id: int
+    mode: str
+    academic_year: str | None = None
+    class_id: int | None = None
+    stream_id: int | None = None
+    subject_ids: set[int] = field(default_factory=set)
+    course_keys: set[str] = field(default_factory=set)
+
+
+def is_second_cycle(value: str | None) -> bool:
+    text = (value or "").lower().replace("è", "e").replace("é", "e")
+    return any(token in text for token in ("2nd", "2e cycle", "second cycle", "deuxieme"))
+
+
+def is_university(code: str | None) -> bool:
+    normalized = (code or "").strip().upper().replace("-", "_").replace(" ", "_")
+    return normalized in {"UNIVERSITY", "HIGHER_EDUCATION"}
+
+
+def _subject_matches_course(subject: Subject, keys: set[str]) -> bool:
+    if not keys:
+        return False
+    normalized = {key.strip().upper() for key in keys if key and key.strip()}
+    code = (subject.code or "").strip().upper()
+    return str(subject.id) in keys or code in normalized or _course_code(subject.code) in {_course_code(key) for key in normalized}
+
+
+def _course_code(value: str | None) -> str:
+    text = (value or "").strip().upper()
+    digits = "".join(character for character in text if character.isdigit())
+    if len(digits) >= 4:
+        return digits[-4:]
+    return text
+
+
+async def registered_subject_ids(
+    db: AsyncSession,
+    school_id: int,
+    student_id: int,
+    academic_year: str | None = None,
+    term: int | None = None,
+) -> set[int] | None:
+    """None when the school is not a university. Otherwise the subjects in active registrations."""
+    if not is_university(await get_institution_type_code(db, school_id)):
+        return None
+    stmt = select(UniversityCourseEnrollment).where(
+        UniversityCourseEnrollment.school_id == school_id,
+        UniversityCourseEnrollment.student_id == student_id,
+        UniversityCourseEnrollment.status == "ACTIVE",
+    )
+    if academic_year:
+        stmt = stmt.where(UniversityCourseEnrollment.academic_year == academic_year)
+    if term is not None:
+        stmt = stmt.where(UniversityCourseEnrollment.term == term)
+    rows = (await db.scalars(stmt)).all()
+    keys = {str(row.course_id).strip() for row in rows if row.course_id}
+    subjects = (await db.scalars(select(Subject).where(Subject.school_id == school_id))).all()
+    return {subject.id for subject in subjects if _subject_matches_course(subject, keys)}
+
+
+async def scope_for_student(db: AsyncSession, school_id: int, student_id: int) -> StudentTimetableScope:
+    institution = await get_institution_type_code(db, school_id)
+    enrollment = await db.scalar(
+        select(Enrollment)
+        .where(
+            Enrollment.school_id == school_id,
+            Enrollment.student_id == student_id,
+            Enrollment.status == "ACTIVE",
+        )
+        .order_by(Enrollment.academic_year.desc())
+    )
+    year = enrollment.academic_year if enrollment else None
+    if is_university(institution):
+        rows = (
+            await db.scalars(
+                select(UniversityCourseEnrollment).where(
+                    UniversityCourseEnrollment.school_id == school_id,
+                    UniversityCourseEnrollment.student_id == student_id,
+                    UniversityCourseEnrollment.status == "ACTIVE",
+                )
+            )
+        ).all()
+        if year:
+            rows = [row for row in rows if row.academic_year == year] or rows
+        keys = {str(row.course_id).strip() for row in rows if row.course_id}
+        subjects = (await db.scalars(select(Subject).where(Subject.school_id == school_id))).all()
+        return StudentTimetableScope(
+            student_id=student_id,
+            mode="university",
+            academic_year=year,
+            course_keys=keys,
+            subject_ids={subject.id for subject in subjects if _subject_matches_course(subject, keys)},
+        )
+
+    scope = StudentTimetableScope(
+        student_id=student_id,
+        mode="class",
+        academic_year=year,
+        class_id=enrollment.class_id if enrollment else None,
+        stream_id=enrollment.stream_id if enrollment else None,
+    )
+    if enrollment is None:
+        return scope
+
+    class_obj = await db.get(Class, enrollment.class_id)
+    cycle = enrollment.cycle or (class_obj.cycle if class_obj else None)
+    assigned = set(
+        (
+            await db.scalars(
+                select(TeacherAssignment.subject_id).where(
+                    TeacherAssignment.school_id == school_id,
+                    TeacherAssignment.class_id == enrollment.class_id,
+                    TeacherAssignment.stream_id == enrollment.stream_id,
+                    TeacherAssignment.academic_year == enrollment.academic_year,
+                )
+            )
+        ).all()
+    )
+    if not is_second_cycle(cycle):
+        scope.subject_ids = assigned
+        return scope
+
+    scope.mode = "second_cycle"
+    offerings = (
+        await db.scalars(
+            select(CourseOffering.subject_id).where(
+                CourseOffering.school_id == school_id,
+                CourseOffering.class_id == enrollment.class_id,
+                CourseOffering.stream_id == enrollment.stream_id,
+                CourseOffering.academic_year == enrollment.academic_year,
+                CourseOffering.status.in_(_OPEN_OFFERINGS),
+            )
+        )
+    ).all()
+    offered = set(offerings) if offerings else assigned
+    registered = set(
+        (
+            await db.scalars(
+                select(StudentSubjectRegistration.subject_id).where(
+                    StudentSubjectRegistration.school_id == school_id,
+                    StudentSubjectRegistration.student_id == student_id,
+                    StudentSubjectRegistration.academic_year == enrollment.academic_year,
+                    StudentSubjectRegistration.status == "ACTIVE",
+                )
+            )
+        ).all()
+    )
+    allowed = offered & registered
+    if enrollment.series and allowed:
+        subjects = (
+            await db.scalars(select(Subject).where(Subject.id.in_(allowed), Subject.school_id == school_id))
+        ).all()
+        allowed = {
+            subject.id
+            for subject in subjects
+            if is_compatible_series_course(enrollment.series, _course_code(subject.code))
+        }
+    scope.subject_ids = allowed
+    return scope
+
+
+def lesson_visible(scope: StudentTimetableScope, lesson: Timetable, subject_code: str | None = None) -> bool:
+    if scope.mode == "university":
+        if scope.academic_year and lesson.academic_year != scope.academic_year:
+            return False
+        keys = {key for key in scope.course_keys if key}
+        if not keys:
+            return False
+        candidates = {str(lesson.subject_id), str(lesson.course_id or ""), _course_code(subject_code)}
+        candidates.discard("")
+        return bool(keys & candidates or {_course_code(key) for key in keys} & candidates)
+    if lesson.class_id != scope.class_id or lesson.stream_id != scope.stream_id:
+        return False
+    if scope.academic_year and lesson.academic_year != scope.academic_year:
+        return False
+    return lesson.subject_id in scope.subject_ids
+
+
+async def visible_lessons_for_student(
+    db: AsyncSession,
+    school_id: int,
+    student_id: int,
+    academic_year: str | None = None,
+) -> list[Timetable]:
+    scope = await scope_for_student(db, school_id, student_id)
+    if academic_year:
+        scope.academic_year = academic_year
+    stmt = select(Timetable).where(Timetable.school_id == school_id)
+    if scope.academic_year:
+        stmt = stmt.where(Timetable.academic_year == scope.academic_year)
+    if scope.mode != "university" and scope.class_id and scope.stream_id:
+        stmt = stmt.where(Timetable.class_id == scope.class_id, Timetable.stream_id == scope.stream_id)
+    rows = (await db.scalars(stmt.order_by(Timetable.day, Timetable.period))).all()
+    if scope.mode != "university":
+        return [row for row in rows if row.subject_id in scope.subject_ids]
+    codes = {}
+    subject_ids = {row.subject_id for row in rows}
+    if subject_ids:
+        subjects = (await db.scalars(select(Subject).where(Subject.id.in_(subject_ids)))).all()
+        codes = {subject.id: subject.code for subject in subjects}
+    return [row for row in rows if lesson_visible(scope, row, codes.get(row.subject_id))]

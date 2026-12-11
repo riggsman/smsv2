@@ -1,0 +1,237 @@
+"""FastAPI application factory and core middleware."""
+
+from contextlib import asynccontextmanager
+from fastapi import FastAPI, Request, Depends
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.middleware.trustedhost import TrustedHostMiddleware
+from slowapi import Limiter, _rate_limit_exceeded_handler
+from slowapi.util import get_remote_address
+from slowapi.errors import RateLimitExceeded
+from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy import text
+
+from app.core.config import settings
+from app.core.database import get_db
+from app.core.exceptions import add_exception_handlers
+from app.core.request_log import RequestLogMiddleware
+
+# Routers
+from app.modules.auth import router as auth_router
+from app.modules.access import (
+    platform_router as platform_access_router,
+    router as access_router,
+)
+from app.modules.schools import router as schools_router
+from app.modules.institutions import (
+    platform_router as platform_institutions_router,
+    router as institutions_router,
+)
+from app.modules.platform_settings import router as platform_settings_router
+from app.modules.academic_calendar import (
+    platform_router as platform_academic_calendar_router,
+    router as academic_calendar_router,
+)
+from app.modules.academic_structure import (
+    class_forms_platform_router,
+    platform_router as platform_class_sections_router,
+    router as academic_structure_router,
+)
+from app.modules.curriculum import router as curriculum_router
+from app.modules.teachers import router as teachers_router
+from app.modules.admission import router as admission_router
+from app.modules.academics import router as academics_router
+from app.modules.transcripts import router as transcripts_router
+from app.modules.performance.router import router as performance_router
+from app.modules.attendance import router as attendance_router
+from app.modules.fees import router as fees_router
+from app.modules.inventory import router as inventory_router
+from app.modules.promotion import router as promotion_router
+from app.modules.notifications import (
+    platform_router as platform_notifications_router,
+    router as notifications_router,
+)
+from app.modules.notifications.socket_server import socket_app
+from app.modules.invitations import (
+    platform_router as platform_invitations_router,
+    public_router as invitations_router,
+)
+from app.modules.parent_portal import router as parent_portal_router
+from app.modules.family_portal import router as family_portal_router
+from app.modules.notes.router import router as notes_router
+from app.modules.exports.router import router as exports_router
+from app.modules.timetable.router import platform_router as platform_timetable_router
+from app.modules.timetable.router import router as timetable_router
+from app.modules.reports import router as reports_router
+from app.modules.university import router as university_router
+from app.modules.audit import router as audit_router
+from app.modules.subscriptions.router import router as subscriptions_router
+from app.modules.subscriptions.platform_router import (
+    router as platform_subscriptions_router,
+)
+from app.modules.subscriptions.scheduler import (
+    start_reminder_scheduler,
+    stop_reminder_scheduler,
+)
+
+limiter = Limiter(key_func=get_remote_address)
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    """Application lifespan: startup/shutdown hooks.
+    
+    Database migrations are run manually via 'alembic upgrade head' during deployment,
+    not on every app start, to avoid blocking the server.
+    """
+    reminder_task, reminder_stop = start_reminder_scheduler()
+    try:
+        yield
+    finally:
+        await stop_reminder_scheduler(reminder_task, reminder_stop)
+
+
+def create_app() -> FastAPI:
+    app = FastAPI(
+        title=settings.APP_NAME,
+        description="Cameroon Bilingual School Management System API",
+        version="1.0.0",
+        docs_url="/api/docs" if settings.DOCS_ENABLED else None,
+        openapi_url="/api/openapi.json" if settings.DOCS_ENABLED else None,
+        redoc_url="/api/redoc" if settings.DOCS_ENABLED else None,
+        lifespan=lifespan,
+    )
+
+    # Rate limiting
+    app.state.limiter = limiter
+    app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
+
+    # Exception handlers
+    add_exception_handlers(app)
+
+    # CORS
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=settings.CORS_ORIGINS,
+        allow_credentials=True,
+        allow_methods=["*"],
+        allow_headers=["*"],
+    )
+
+    # Trusted hosts
+    app.add_middleware(TrustedHostMiddleware, allowed_hosts=settings.ALLOWED_HOSTS)
+
+    # Outermost: record every request and every failure. SQL is not included.
+    app.add_middleware(RequestLogMiddleware)
+
+    # Health
+    @app.get("/health")
+    async def health():
+        return {"status": "healthy"}
+
+    @app.get("/ready")
+    async def ready(db: AsyncSession = Depends(get_db)):
+        await db.execute(text("SELECT 1"))
+        return {"status": "ready"}
+
+    # Mount routers
+    app.include_router(auth_router, prefix="/api/v1/auth", tags=["Auth"])
+    app.include_router(
+        platform_access_router,
+        prefix="/api/v1/platform",
+        tags=["Platform Authorization"],
+    )
+    app.include_router(
+        access_router,
+        prefix="/api/v1/institution",
+        tags=["Institution Authorization"],
+    )
+    app.include_router(schools_router, prefix="/api/v1/schools", tags=["Schools"])
+    app.include_router(
+        platform_institutions_router,
+        prefix="/api/v1/platform",
+        tags=["Platform Institutions"],
+    )
+    app.include_router(
+        institutions_router,
+        prefix="/api/v1/institution",
+        tags=["Institution"],
+    )
+    app.include_router(
+        platform_settings_router,
+        prefix="/api/v1/platform-settings",
+        tags=["Platform Settings"],
+    )
+    app.include_router(
+        platform_academic_calendar_router,
+        prefix="/api/v1/platform/academic-calendars",
+        tags=["Platform Academic Calendar"],
+    )
+    app.include_router(
+        academic_calendar_router,
+        prefix="/api/v1/institution/academic-calendars",
+        tags=["Institution Academic Calendar"],
+    )
+    app.include_router(academic_structure_router, prefix="/api/v1/academic", tags=["Academic Structure"])
+    app.include_router(
+        platform_class_sections_router,
+        prefix="/api/v1/platform/class-sections",
+        tags=["Platform Class Sections"],
+    )
+    app.include_router(
+        class_forms_platform_router,
+        prefix="/api/v1/platform/class-forms",
+        tags=["Platform Class Forms"],
+    )
+    app.include_router(curriculum_router, prefix="/api/v1/curriculum", tags=["Curriculum"])
+    app.include_router(teachers_router, prefix="/api/v1/teachers", tags=["Teachers"])
+    app.include_router(admission_router, prefix="/api/v1/admission", tags=["Admission"])
+    app.include_router(academics_router, prefix="/api/v1/academics", tags=["Academics"])
+    app.include_router(transcripts_router, prefix="/api/v1/academics", tags=["Academics"])
+    app.include_router(performance_router, prefix="/api/v1/academics", tags=["Academics"])
+    app.include_router(attendance_router, prefix="/api/v1/attendance", tags=["Attendance"])
+    app.include_router(fees_router, prefix="/api/v1/fees", tags=["Fees"])
+    app.include_router(inventory_router, prefix="/api/v1/inventory", tags=["Inventory"])
+    app.include_router(promotion_router, prefix="/api/v1/promotion", tags=["Promotion"])
+    app.include_router(notifications_router, prefix="/api/v1/notifications", tags=["Notifications"])
+    app.include_router(
+        platform_notifications_router,
+        prefix="/api/v1/platform/notifications",
+        tags=["Platform Notifications"],
+    )
+    app.include_router(
+        invitations_router,
+        prefix="/api/v1/invitations",
+        tags=["Invitations"],
+    )
+    app.include_router(
+        platform_invitations_router,
+        prefix="/api/v1/platform/invitations",
+        tags=["Platform Invitations"],
+    )
+    app.include_router(parent_portal_router, prefix="/api/v1/parent", tags=["Parent Portal"])
+    app.include_router(family_portal_router, prefix="/api/v1/family", tags=["Family Portal"])
+    app.include_router(notes_router, prefix="/api/v1/notes", tags=["Class notes"])
+    app.include_router(exports_router, prefix="/api/v1/exports", tags=["Exports"])
+    app.include_router(timetable_router, prefix="/api/v1/timetable", tags=["Timetable"])
+    app.include_router(platform_timetable_router, prefix="/api/v1/platform", tags=["Platform Timetable"])
+    app.include_router(reports_router, prefix="/api/v1/reports", tags=["Reports"])
+    app.include_router(university_router, prefix="/api/v1/university", tags=["University"])
+    app.include_router(audit_router, prefix="/api/v1/audit", tags=["Audit"])
+    app.include_router(
+        subscriptions_router,
+        prefix="/api/v1",
+        tags=["Subscriptions"],
+    )
+    app.include_router(
+        platform_subscriptions_router,
+        prefix="/api/v1/platform",
+        tags=["Platform Subscriptions"],
+    )
+
+    # Mount Socket.IO for real-time WebSocket communication
+    app.mount("/socket.io", socket_app)
+
+    return app
+
+
+app = create_app()

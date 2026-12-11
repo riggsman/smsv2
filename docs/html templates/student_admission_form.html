@@ -1,0 +1,405 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Student Admission | EduSphere</title>
+<style>
+:root{
+  --primary:#2563eb;--primary-dark:#1d4ed8;--ink:#172033;--muted:#64748b;
+  --line:#e2e8f0;--surface:#fff;--page:#f4f7fb;--soft:#eff6ff;
+  --success:#15803d;--danger:#dc2626;--radius:14px;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--page);color:var(--ink);font:15px/1.5 Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif}
+button,input,select,textarea{font:inherit}
+button{cursor:pointer}
+.app{max-width:1180px;margin:34px auto;padding:0 22px 48px}
+.topbar{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:24px}
+.brand{display:flex;align-items:center;gap:12px;font-weight:800;font-size:19px}
+.brand-mark{width:42px;height:42px;border-radius:12px;background:var(--primary);color:#fff;display:grid;place-items:center;font-size:20px}
+.top-meta{color:var(--muted);font-size:13px}
+.page-heading{margin:0 0 5px;font-size:27px;letter-spacing:-.6px}
+.page-subtitle{margin:0;color:var(--muted)}
+.layout{display:grid;grid-template-columns:270px minmax(0,1fr);gap:22px;margin-top:25px;align-items:start}
+.steps-card,.form-card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);box-shadow:0 8px 24px rgba(15,23,42,.035)}
+.steps-card{padding:22px;position:sticky;top:20px}
+.steps-title{font-size:13px;font-weight:800;color:#475569;text-transform:uppercase;letter-spacing:.07em;margin:0 0 18px}
+.step{display:flex;gap:12px;align-items:flex-start;padding:11px 0;position:relative;color:var(--muted)}
+.step:not(:last-child):after{content:"";position:absolute;left:16px;top:45px;height:25px;border-left:1px solid var(--line)}
+.step-number{width:33px;height:33px;flex:0 0 33px;border:1px solid var(--line);border-radius:50%;display:grid;place-items:center;font-weight:700;background:#fff;font-size:13px}
+.step.active{color:var(--primary)}
+.step.active .step-number{background:var(--soft);border-color:var(--primary);color:var(--primary)}
+.step.done .step-number{background:var(--success);border-color:var(--success);color:#fff}
+.step-name{font-weight:700;font-size:14px;margin-top:1px}
+.step-hint{font-size:12px;color:#94a3b8}
+.progress-wrap{margin-top:20px}
+.progress-label{display:flex;justify-content:space-between;color:var(--muted);font-size:12px;margin-bottom:7px}
+.progress{height:6px;background:#edf2f7;border-radius:99px;overflow:hidden}
+.progress>span{display:block;height:100%;width:20%;background:var(--primary);transition:width .25s}
+.form-card{padding:30px;min-width:0}
+.step-panel{display:none}
+.step-panel.active{display:block}
+.panel-head{display:flex;justify-content:space-between;gap:15px;align-items:flex-start;margin-bottom:25px}
+.panel-head h2{font-size:21px;margin:0 0 5px;letter-spacing:-.3px}
+.panel-head p{margin:0;color:var(--muted);font-size:13px}
+.required-note{font-size:12px;color:var(--muted);white-space:nowrap}
+.section-label{font-size:13px;font-weight:800;color:#334155;margin:25px 0 13px;padding-bottom:9px;border-bottom:1px solid var(--line)}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:17px 18px}
+.field{min-width:0}
+.field.full{grid-column:1/-1}
+label{display:block;font-size:13px;font-weight:700;margin-bottom:7px;color:#334155}
+.req{color:var(--danger)}
+input,select,textarea{width:100%;border:1px solid #d7dfeb;border-radius:9px;padding:11px 12px;background:#fff;color:var(--ink);outline:none;transition:border .15s,box-shadow .15s}
+input:focus,select:focus,textarea:focus{border-color:var(--primary);box-shadow:0 0 0 3px rgba(37,99,235,.1)}
+input[type=file]{padding:8px;background:#fbfdff;font-size:13px}
+textarea{resize:vertical;min-height:82px}
+.hint{font-size:11px;color:#94a3b8;margin-top:5px}
+.upload-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px}
+.upload-box{border:1px dashed #cbd5e1;border-radius:11px;padding:13px;background:#fbfdff}
+.upload-box label{margin-bottom:8px}
+.upload-box input{border:0;padding:0;background:transparent}
+.file-name{font-size:11px;color:var(--success);margin-top:6px;overflow-wrap:anywhere}
+.choice-row{display:flex;flex-wrap:wrap;gap:18px}
+.choice{display:flex;align-items:center;gap:8px;font-size:13px;color:#475569}
+.choice input{width:auto}
+.notice{padding:12px 14px;border-radius:10px;background:#f8fafc;border:1px solid var(--line);color:#475569;font-size:12px;margin:15px 0}
+.toggle-row{display:flex;align-items:flex-start;gap:10px;padding:14px;border:1px solid var(--line);border-radius:10px;background:#fbfdff;margin:15px 0}
+.toggle-row input{width:auto;margin-top:4px}
+.toggle-row strong{display:block;font-size:13px}
+.toggle-row span{font-size:12px;color:var(--muted)}
+.review-section{border:1px solid var(--line);border-radius:11px;margin:13px 0;overflow:hidden}
+.review-title{padding:11px 14px;background:#f8fafc;font-weight:800;font-size:13px;display:flex;justify-content:space-between}
+.review-content{padding:14px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.review-item{min-width:0}
+.review-item small{display:block;color:var(--muted);font-size:11px;margin-bottom:3px}
+.review-item strong{font-size:13px;font-weight:600;overflow-wrap:anywhere}
+.payment-summary{background:var(--soft);border:1px solid #bfdbfe;border-radius:12px;padding:17px;margin-bottom:20px}
+.payment-summary h3{margin:0 0 12px;font-size:15px}
+.payment-summary .review-content{padding:0}
+.payment-methods{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.method{border:1px solid var(--line);border-radius:10px;padding:14px;display:flex;gap:10px;align-items:center;cursor:pointer}
+.method:has(input:checked){border-color:var(--primary);background:var(--soft)}
+.method input{width:auto}
+.method strong{display:block;font-size:13px}
+.method small{display:block;color:var(--muted);font-size:11px}
+.actions{display:flex;justify-content:space-between;gap:12px;border-top:1px solid var(--line);padding-top:22px;margin-top:30px}
+.btn{border:1px solid var(--line);border-radius:9px;padding:11px 19px;font-weight:700;font-size:13px;background:#fff;color:#334155}
+.btn.primary{background:var(--primary);border-color:var(--primary);color:#fff}
+.btn.primary:hover{background:var(--primary-dark)}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.error{color:var(--danger);font-size:12px;margin-top:10px;display:none}
+.success-state{text-align:center;padding:42px 15px}
+.success-icon{width:58px;height:58px;border-radius:50%;background:#dcfce7;color:var(--success);display:grid;place-items:center;font-size:28px;margin:0 auto 15px}
+.success-state h2{margin:0 0 8px}
+.success-state p{color:var(--muted);max-width:470px;margin:0 auto 18px}
+@media(max-width:800px){.layout{grid-template-columns:1fr}.steps-card{position:static}.steps-list{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px}.step{display:block;text-align:center;padding:5px}.step:after{display:none}.step-number{margin:0 auto 6px}.step-name{font-size:10px}.step-hint{display:none}.steps-title,.progress-wrap{display:none}.form-card{padding:22px}}
+@media(max-width:560px){.app{padding:0 12px 30px;margin:18px auto}.top-meta{display:none}.page-heading{font-size:23px}.form-card{padding:18px}.grid,.upload-grid,.review-content,.payment-methods{grid-template-columns:1fr}.field.full{grid-column:auto}.panel-head{display:block}.required-note{display:block;margin-top:8px}.steps-list{grid-template-columns:repeat(5,minmax(0,1fr))}.step-name{font-size:9px}.actions .btn{padding:10px 13px}}
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="topbar">
+    <div class="brand"><div class="brand-mark">E</div><span>EduSphere</span></div>
+    <div class="top-meta">Student portal&nbsp; · &nbsp;Admission application</div>
+  </header>
+  <h1 class="page-heading">Student Admission</h1>
+  <p class="page-subtitle">Complete the steps below to submit a student admission application.</p>
+
+  <div class="layout">
+    <aside class="steps-card">
+      <p class="steps-title">Application progress</p>
+      <div class="steps-list" id="stepsList">
+        <div class="step active"><div class="step-number">1</div><div><div class="step-name">Personal</div><div class="step-hint">Student details</div></div></div>
+        <div class="step"><div class="step-number">2</div><div><div class="step-name">Academic</div><div class="step-hint">School records</div></div></div>
+        <div class="step"><div class="step-number">3</div><div><div class="step-name">Guardian</div><div class="step-hint">Contacts</div></div></div>
+        <div class="step"><div class="step-number">4</div><div><div class="step-name">Review</div><div class="step-hint">Confirm details</div></div></div>
+        <div class="step"><div class="step-number">5</div><div><div class="step-name">Payment</div><div class="step-hint">Admission fee</div></div></div>
+      </div>
+      <div class="progress-wrap"><div class="progress-label"><span>Completion</span><strong id="progressText">20%</strong></div><div class="progress"><span id="progressBar"></span></div></div>
+    </aside>
+
+    <main class="form-card">
+      <form id="admissionForm" novalidate>
+        <!-- STEP 1: PERSONAL INFORMATION -->
+        <section class="step-panel active" data-step="0">
+          <div class="panel-head"><div><h2>Personal information</h2><p>Enter the student's identity and contact details.</p></div><span class="required-note"><span class="req">*</span> Required fields</span></div>
+          <div class="grid">
+            <div class="field"><label for="firstName">First name <span class="req">*</span></label><input id="firstName" name="firstName" required autocomplete="given-name" placeholder="e.g. John"></div>
+            <div class="field"><label for="middleName">Middle name</label><input id="middleName" name="middleName" placeholder="Middle name (if any)"></div>
+            <div class="field"><label for="lastName">Last name <span class="req">*</span></label><input id="lastName" name="lastName" required autocomplete="family-name" placeholder="e.g. Doe"></div>
+            <div class="field"><label for="dob">Date of birth <span class="req">*</span></label><input id="dob" name="dob" type="date" required></div>
+            <div class="field"><label for="birthPlace">Place of birth <span class="req">*</span></label><input id="birthPlace" name="birthPlace" required placeholder="Town / city"></div>
+            <div class="field"><label for="email">Email address</label><input id="email" name="email" type="email" placeholder="student@example.com"></div>
+            <div class="field"><label for="phone">Phone number <span class="req">*</span></label><input id="phone" name="phone" type="tel" required placeholder="+237 6XX XXX XXX"></div>
+            <div class="field"><label for="address">Residential address <span class="req">*</span></label><input id="address" name="address" required placeholder="Street, town / city"></div>
+          </div>
+          <div class="section-label">Student identification documents</div>
+          <div class="upload-grid">
+            <div class="upload-box"><label for="photo">Profile photo <span class="req">*</span></label><input id="photo" name="photo" type="file" accept="image/*" required><div class="hint">Passport-style photo, JPG or PNG</div><div class="file-name" data-file="photo"></div></div>
+            <div class="upload-box"><label for="idFront">ID card — front</label><input id="idFront" name="idFront" type="file" accept="image/*,.pdf"><div class="hint">Upload the front side, if applicable</div><div class="file-name" data-file="idFront"></div></div>
+            <div class="upload-box"><label for="idBack">ID card — back</label><input id="idBack" name="idBack" type="file" accept="image/*,.pdf"><div class="hint">Upload the back side, if applicable</div><div class="file-name" data-file="idBack"></div></div>
+          </div>
+          <div class="notice">For a minor student who does not have a national ID card, the institution can configure the ID uploads as optional.</div>
+        </section>
+
+        <!-- STEP 2: ACADEMIC INFORMATION -->
+        <section class="step-panel" data-step="1">
+          <div class="panel-head"><div><h2>Academic information</h2><p>Tell us about the student's previous education and upload supporting records.</p></div><span class="required-note"><span class="req">*</span> Required fields</span></div>
+          <div class="grid">
+            <div class="field"><label for="institutionType">Institution type <span class="req">*</span></label><select id="institutionType" name="institutionType" required><option value="">Select institution type</option><option value="Secondary school">Secondary school</option><option value="University / Higher institution">University / Higher institution</option></select></div>
+            <div class="field"><label for="studentStatus">Student category <span class="req">*</span></label><select id="studentStatus" name="studentStatus" required><option value="New student">New student</option><option value="Transfer student">Transfer student</option><option value="Returning student">Returning student</option></select></div>
+            <div class="field full" id="previousSchoolField" hidden><label for="previousSchool">Previous school <span class="req">*</span></label><input id="previousSchool" name="previousSchool" placeholder="Name of previous school / institution"><div class="hint">Required for transfer and returning students; not required for a new student.</div></div>
+          </div>
+          <div class="section-label">Academic documents</div>
+          <div class="upload-grid">
+            <div class="upload-box"><label for="reportCard">Report card</label><input id="reportCard" name="reportCard" type="file" accept="image/*,.pdf" multiple><div class="hint">Upload available report cards</div><div class="file-name" data-file="reportCard"></div></div>
+            <div class="upload-box"><label for="transcript">Transcript</label><input id="transcript" name="transcript" type="file" accept="image/*,.pdf" multiple><div class="hint">Academic transcript, where applicable</div><div class="file-name" data-file="transcript"></div></div>
+            <div class="upload-box"><label for="birthCertificate">Birth certificate <span class="req">*</span></label><input id="birthCertificate" name="birthCertificate" type="file" accept="image/*,.pdf" required><div class="hint">PDF or clear image</div><div class="file-name" data-file="birthCertificate"></div></div>
+          </div>
+          <div id="secondaryQualifications" hidden>
+            <div class="section-label">Secondary school qualifications</div>
+            <div class="upload-grid">
+              <div class="upload-box"><label for="ordinaryLevel">Ordinary Level certificate / results</label><input id="ordinaryLevel" name="ordinaryLevel" type="file" accept="image/*,.pdf"><div class="file-name" data-file="ordinaryLevel"></div></div>
+              <div class="upload-box"><label for="advancedLevel">Advanced Level certificate / results</label><input id="advancedLevel" name="advancedLevel" type="file" accept="image/*,.pdf"><div class="file-name" data-file="advancedLevel"></div></div>
+            </div>
+          </div>
+          <div id="universityQualifications" hidden>
+            <div class="section-label">Higher education qualifications</div>
+            <div class="upload-grid">
+              <div class="upload-box"><label for="hnd">HND certificate</label><input id="hnd" name="hnd" type="file" accept="image/*,.pdf"><div class="file-name" data-file="hnd"></div></div>
+              <div class="upload-box"><label for="bachelor">Bachelor's degree certificate</label><input id="bachelor" name="bachelor" type="file" accept="image/*,.pdf"><div class="file-name" data-file="bachelor"></div></div>
+              <div class="upload-box"><label for="masters">Master's degree certificate</label><input id="masters" name="masters" type="file" accept="image/*,.pdf"><div class="file-name" data-file="masters"></div></div>
+            </div>
+          </div>
+          <div class="notice">Qualification uploads are optional unless the institution's admission rules make a specific document mandatory. The institution should configure those rules by programme and entry level.</div>
+        </section>
+
+        <!-- STEP 3: GUARDIAN INFORMATION -->
+        <section class="step-panel" data-step="2">
+          <div class="panel-head"><div><h2>Guardian information</h2><p>Provide the primary guardian and emergency contact details.</p></div><span class="required-note"><span class="req">*</span> Required fields</span></div>
+          <div class="section-label">Primary guardian</div>
+          <div class="grid">
+            <div class="field"><label for="guardianName">Full name <span class="req">*</span></label><input id="guardianName" name="guardianName" required placeholder="Guardian's full name"></div>
+            <div class="field"><label for="guardianPhone">Phone number <span class="req">*</span></label><input id="guardianPhone" name="guardianPhone" type="tel" required placeholder="+237 6XX XXX XXX"></div>
+            <div class="field"><label for="guardianEmail">Email address</label><input id="guardianEmail" name="guardianEmail" type="email" placeholder="guardian@example.com"></div>
+            <div class="field"><label for="relationship">Relationship to student <span class="req">*</span></label><select id="relationship" name="relationship" required><option value="">Select relationship</option><option>Father</option><option>Mother</option><option>Brother</option><option>Sister</option><option>Uncle</option><option>Aunt</option><option>Grandparent</option><option>Legal guardian</option><option>Other</option></select></div>
+            <div class="field full"><label for="guardianAddress">Residential address <span class="req">*</span></label><textarea id="guardianAddress" name="guardianAddress" required placeholder="Guardian's full residential address"></textarea></div>
+          </div>
+          <div class="section-label">Emergency contact</div>
+          <label class="toggle-row"><input type="checkbox" id="sameAsGuardian" checked><span><strong>Emergency contact is the same as the primary guardian</strong><span>Use the guardian's contact details and avoid entering them twice.</span></span></label>
+          <div id="emergencyFields" hidden>
+            <div class="grid">
+              <div class="field"><label for="emergencyName">Full name <span class="req">*</span></label><input id="emergencyName" name="emergencyName" placeholder="Emergency contact's full name"></div>
+              <div class="field"><label for="emergencyPhone">Phone number <span class="req">*</span></label><input id="emergencyPhone" name="emergencyPhone" type="tel" placeholder="+237 6XX XXX XXX"></div>
+              <div class="field"><label for="emergencyEmail">Email address</label><input id="emergencyEmail" name="emergencyEmail" type="email" placeholder="contact@example.com"></div>
+              <div class="field"><label for="emergencyRelationship">Relationship to student <span class="req">*</span></label><select id="emergencyRelationship" name="emergencyRelationship"><option value="">Select relationship</option><option>Father</option><option>Mother</option><option>Brother</option><option>Sister</option><option>Uncle</option><option>Aunt</option><option>Grandparent</option><option>Legal guardian</option><option>Other</option></select></div>
+              <div class="field full"><label for="emergencyAddress">Residential address <span class="req">*</span></label><textarea id="emergencyAddress" name="emergencyAddress" placeholder="Emergency contact's full residential address"></textarea></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- STEP 4: REVIEW -->
+        <section class="step-panel" data-step="3">
+          <div class="panel-head"><div><h2>Review application</h2><p>Check the information and documents entered in the previous steps.</p></div></div>
+          <div id="reviewContent"></div>
+          <label class="toggle-row"><input type="checkbox" id="confirmDetails"><span><strong>I confirm that the information provided is accurate.</strong><span>I understand that incorrect or incomplete information may delay the admission process.</span></span></label>
+          <div class="error" id="confirmError">Please confirm the application details before continuing.</div>
+        </section>
+
+        <!-- STEP 5: PAYMENT -->
+        <section class="step-panel" data-step="4">
+          <div class="panel-head"><div><h2>Admission payment</h2><p>Review the applicant reference and continue through the institution's payment module.</p></div></div>
+          <div class="payment-summary">
+            <h3>Applicant payment summary</h3>
+            <div class="review-content">
+              <div class="review-item"><small>Student name</small><strong id="paymentStudentName">—</strong></div>
+              <div class="review-item"><small id="referenceLabel">Registration number</small><strong id="paymentReference">Generated after application validation</strong></div>
+              <div class="review-item"><small>Institution</small><strong id="paymentInstitution">—</strong></div>
+              <div class="review-item"><small>Payment purpose</small><strong>Admission application fee</strong></div>
+              <div class="review-item"><small>Amount payable</small><strong id="paymentAmount">To be loaded from payment module</strong></div>
+            </div>
+          </div>
+          <div class="section-label">Select payment method</div>
+          <div class="payment-methods">
+            <label class="method"><input type="radio" name="paymentMethod" value="Mobile Money" checked><span><strong>Mobile Money</strong><small>MTN MoMo / Orange Money</small></span></label>
+            <label class="method"><input type="radio" name="paymentMethod" value="Card"><span><strong>Bank card</strong><small>Visa / Mastercard, if enabled</small></span></label>
+          </div>
+          <div class="notice">Payment amount, available methods, transaction initiation and payment verification must be supplied by your existing payment module. This screen is a front-end integration point; it does not process real payments.</div>
+          <div class="error" id="paymentError">Choose a payment method to continue.</div>
+        </section>
+
+        <section class="step-panel" data-step="5" id="successPanel">
+          <div class="success-state"><div class="success-icon">✓</div><h2>Application submitted</h2><p>Your application and payment flow have been completed in this demo. In production, show this confirmation only after the backend verifies the payment and records the admission application.</p><strong id="successReference"></strong></div>
+        </section>
+
+        <div class="actions" id="formActions">
+          <button type="button" class="btn" id="backBtn" disabled>Back</button>
+          <div style="display:flex;gap:10px"><button type="button" class="btn primary" id="nextBtn">Continue</button></div>
+        </div>
+      </form>
+    </main>
+  </div>
+</div>
+
+<script>
+(() => {
+  const form = document.getElementById('admissionForm');
+  const panels = [...document.querySelectorAll('.step-panel')];
+  const steps = [...document.querySelectorAll('.step')];
+  const backBtn = document.getElementById('backBtn');
+  const nextBtn = document.getElementById('nextBtn');
+  const actions = document.getElementById('formActions');
+  let current = 0;
+
+  const $ = id => document.getElementById(id);
+  const value = id => ($(id)?.value || '').trim();
+  const fileNames = id => {
+    const input = $(id);
+    if (!input || !input.files?.length) return 'Not uploaded';
+    return [...input.files].map(f => f.name).join(', ');
+  };
+  const escapeHTML = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const fullName = () => [value('firstName'), value('middleName'), value('lastName')].filter(Boolean).join(' ');
+
+  function updateConditionalFields() {
+    const isNew = $('studentStatus').value === 'New student';
+    $('previousSchoolField').hidden = isNew;
+    $('previousSchool').required = !isNew;
+    const type = $('institutionType').value;
+    $('secondaryQualifications').hidden = type !== 'Secondary school';
+    $('universityQualifications').hidden = type !== 'University / Higher institution';
+  }
+  function updateEmergencyFields() {
+    const same = $('sameAsGuardian').checked;
+    $('emergencyFields').hidden = same;
+    ['emergencyName','emergencyPhone','emergencyRelationship','emergencyAddress'].forEach(id => $(id).required = !same);
+  }
+  function updateProgress() {
+    const pct = Math.round(((Math.min(current,4)+1)/5)*100);
+    $('progressText').textContent = pct + '%';
+    $('progressBar').style.width = pct + '%';
+  }
+  function showStep(index) {
+    current = index;
+    panels.forEach((p,i) => p.classList.toggle('active', i === index));
+    steps.forEach((s,i) => {
+      s.classList.toggle('active', i === index);
+      s.classList.toggle('done', i < index);
+      s.querySelector('.step-number').textContent = i < index ? '✓' : String(i+1);
+    });
+    backBtn.disabled = index === 0 || index === 5;
+    actions.style.display = index === 5 ? 'none' : 'flex';
+    nextBtn.textContent = index === 3 ? 'Confirm & continue to payment' : index === 4 ? 'Pay admission fee' : 'Continue';
+    updateProgress();
+    if (index === 3) renderReview();
+    if (index === 4) populatePaymentSummary();
+    window.scrollTo({top:0,behavior:'smooth'});
+  }
+  function validateStep() {
+    const panel = panels[current];
+    if (current === 3) {
+      const ok = $('confirmDetails').checked;
+      $('confirmError').style.display = ok ? 'none' : 'block';
+      return ok;
+    }
+    if (current === 4) {
+      const selected = form.querySelector('input[name="paymentMethod"]:checked');
+      $('paymentError').style.display = selected ? 'none' : 'block';
+      return !!selected;
+    }
+    const fields = [...panel.querySelectorAll('input,select,textarea')].filter(el => el.required && !el.disabled && el.offsetParent !== null);
+    for (const field of fields) {
+      if (!field.checkValidity()) {
+        field.reportValidity();
+        field.focus();
+        return false;
+      }
+    }
+    return true;
+  }
+  function reviewSection(title, entries) {
+    return `<div class="review-section"><div class="review-title">${escapeHTML(title)}</div><div class="review-content">${entries.map(([k,v])=>`<div class="review-item"><small>${escapeHTML(k)}</small><strong>${escapeHTML(v || '—')}</strong></div>`).join('')}</div></div>`;
+  }
+  function renderReview() {
+    const emergency = $('sameAsGuardian').checked
+      ? [['Emergency contact','Same as primary guardian']]
+      : [['Emergency contact name',value('emergencyName')],['Emergency phone',value('emergencyPhone')],['Emergency email',value('emergencyEmail')],['Emergency relationship',value('emergencyRelationship')],['Emergency address',value('emergencyAddress')]];
+    const academicFiles = [['Report card',fileNames('reportCard')],['Transcript',fileNames('transcript')],['Birth certificate',fileNames('birthCertificate')]];
+    if ($('institutionType').value === 'Secondary school') academicFiles.push(['Ordinary Level',fileNames('ordinaryLevel')],['Advanced Level',fileNames('advancedLevel')]);
+    if ($('institutionType').value === 'University / Higher institution') academicFiles.push(['HND',fileNames('hnd')],["Bachelor's degree",fileNames('bachelor')],["Master's degree",fileNames('masters')]);
+    $('reviewContent').innerHTML =
+      reviewSection('Personal information',[
+        ['First name',value('firstName')],['Middle name',value('middleName')],['Last name',value('lastName')],
+        ['Date of birth',value('dob')],['Place of birth',value('birthPlace')],['Email',value('email')],
+        ['Phone',value('phone')],['Address',value('address')],['Profile photo',fileNames('photo')],
+        ['ID card front',fileNames('idFront')],['ID card back',fileNames('idBack')]
+      ]) +
+      reviewSection('Academic information',[
+        ['Institution type',value('institutionType')],['Student category',value('studentStatus')],
+        ['Previous school',value('previousSchool') || (value('studentStatus') === 'New student' ? 'Not applicable — new student' : '')],
+        ...academicFiles
+      ]) +
+      reviewSection('Guardian information',[
+        ['Guardian name',value('guardianName')],['Guardian phone',value('guardianPhone')],
+        ['Guardian email',value('guardianEmail')],['Relationship',value('relationship')],['Guardian address',value('guardianAddress')],
+        ...emergency
+      ]);
+  }
+  function populatePaymentSummary() {
+    $('paymentStudentName').textContent = fullName() || '—';
+    $('paymentInstitution').textContent = value('institutionType') || '—';
+    const isUniversity = value('institutionType') === 'University / Higher institution';
+    $('referenceLabel').textContent = isUniversity ? 'Matricule' : 'Registration number';
+    // Replace this placeholder with the reference returned by the admissions API.
+    $('paymentReference').textContent = 'Generated by institution after application validation';
+    // Replace this placeholder with the fee returned by the institution's payment module.
+    $('paymentAmount').textContent = 'To be loaded from payment module';
+  }
+
+  $('studentStatus').addEventListener('change', updateConditionalFields);
+  $('institutionType').addEventListener('change', updateConditionalFields);
+  $('sameAsGuardian').addEventListener('change', updateEmergencyFields);
+  document.querySelectorAll('input[type=file]').forEach(input => {
+    input.addEventListener('change', () => {
+      const target = document.querySelector(`[data-file="${input.id}"]`);
+      if (target) target.textContent = input.files.length ? [...input.files].map(f=>f.name).join(', ') : '';
+    });
+  });
+  backBtn.addEventListener('click', () => { if (current > 0) showStep(current-1); });
+  nextBtn.addEventListener('click', async () => {
+    if (!validateStep()) return;
+    if (current < 3) { showStep(current+1); return; }
+    if (current === 3) { showStep(4); return; }
+    if (current === 4) {
+      const paymentMethod = form.querySelector('input[name="paymentMethod"]:checked')?.value;
+      /*
+        PRODUCTION INTEGRATION:
+        1. Submit the admission form and uploaded files to your admissions API.
+        2. Receive the application ID and institution-generated matricule/registration number.
+        3. Request the admission fee and payment options from your payment module.
+        4. Initiate payment through the payment module.
+        5. Verify payment status server-side (webhook/status query) before showing success.
+        Do not trust a browser-only success response for payment confirmation.
+      */
+      const paymentPayload = {
+        studentName: fullName(),
+        institutionType: value('institutionType'),
+        referenceType: value('institutionType') === 'University / Higher institution' ? 'matricule' : 'registration_number',
+        paymentPurpose: 'admission_application_fee',
+        paymentMethod
+      };
+      // Demo hook: replace with your payment module integration.
+      console.log('Integrate payment module here:', paymentPayload);
+      $('successReference').textContent = 'Applicant: ' + fullName();
+      showStep(5);
+    }
+  });
+
+  updateConditionalFields();
+  updateEmergencyFields();
+  showStep(0);
+})();
+</script>
+</body>
+</html>

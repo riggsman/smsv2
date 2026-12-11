@@ -1,0 +1,11 @@
+# Frontend
+node_modules/
+.next/
+out/
+build/
+dist/
+*.log
+logs/
+.env.local
+.env.*.local
+.DS_Store

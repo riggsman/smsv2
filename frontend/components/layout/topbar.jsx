@@ -1,0 +1,36 @@
+import { jsx as _jsx, jsxs as _jsxs } from "react/jsx-runtime";
+import { tx } from "@/lib/i18n/translate";
+import { useEffect } from "react";
+import Link from "next/link";
+import { useAuthStore } from "@/lib/store/auth";
+import { useNotificationStore } from "@/lib/store/notifications";
+import { MobileNav } from "@/components/layout/mobile-nav";
+import { NotificationMenu } from "@/components/layout/notification-menu";
+import { LanguageSwitcher } from "@/components/layout/language-switcher";
+import { portalHome, roleLabel } from "@/lib/access/role-portals";
+import styles from "./shell.module.css";
+export function Topbar() {
+    const { user } = useAuthStore();
+    const { isConnected, fetchNotifications } = useNotificationStore();
+    const isPlatform = user?.userType === "PLATFORM";
+    const homeHref = portalHome(user?.role);
+    const workspaceLabel = roleLabel(user?.role);
+    useEffect(() => {
+        if (user)
+            fetchNotifications();
+    }, [user?.userType]);
+    const initials = (user?.name || "U")
+        .split(" ")
+        .filter(Boolean)
+        .map((part) => part[0])
+        .join("")
+        .slice(0, 2)
+        .toUpperCase();
+    return (_jsxs("header", { className: styles.topbar, children: [_jsxs("div", { className: styles.brand, children: [_jsx(MobileNav, {}), _jsx(Link, { href: homeHref, className: styles.logo, "aria-label": "EduSphere dashboard", children: "E" }), _jsxs("span", { children: ["EduSphere", _jsx("span", { className: styles.brandSub, style: { display: "block" }, children: isPlatform
+                                    ? tx("navigation.platform-administration")
+                                    : user?.institutionName || (user?.schoolId ? `Institution ${user.schoolId}` : tx("navigation.tenant-workspace")) })] })] }), _jsxs("div", { className: styles.topActions, children: [_jsx("span", { className: styles.workspace, children: isPlatform
+                            ? tx("navigation.platform-workspace")
+                            : workspaceLabel
+                                ? `${workspaceLabel} workspace`
+                                : tx("navigation.tenant-workspace") }), _jsxs("span", { className: styles.userChip, title: isConnected ? "Connected" : "Offline", children: [_jsx("span", { className: styles.statusDot, style: { background: isConnected ? "#15966b" : "#cbd3dd" } }), user?.name] }), _jsx(NotificationMenu, {}), _jsx(LanguageSwitcher, {}), _jsx("span", { className: styles.avatar, children: initials })] })] }));
+}

@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>EduSphere | Create Teacher</title>
+<style>
+:root{--navy:#172554;--blue:#3157c8;--blue2:#eef3ff;--ink:#172033;--muted:#687386;--line:#e3e8f1;--bg:#f5f7fb;--white:#fff;--green:#16845b;--red:#c43d4b;--shadow:0 12px 35px rgba(24,42,80,.08)}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);font:14px/1.5 Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--ink)}
+.topbar{height:66px;background:#fff;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;padding:0 max(24px,calc((100% - 1180px)/2));}
+.brand{display:flex;align-items:center;gap:11px;font-weight:800;color:var(--navy);font-size:17px}.logo{width:34px;height:34px;border-radius:10px;background:var(--blue);color:white;display:grid;place-items:center;font-weight:900}.topright{color:var(--muted);font-size:13px}
+.wrap{max-width:1180px;margin:30px auto;padding:0 22px}.heading{display:flex;justify-content:space-between;align-items:flex-start;gap:18px;margin-bottom:22px}.eyebrow{color:var(--blue);font-size:11px;font-weight:800;letter-spacing:.12em;text-transform:uppercase}.heading h1{font-size:27px;margin:4px 0 5px;letter-spacing:-.6px}.heading p{color:var(--muted);margin:0}.back{border:1px solid var(--line);background:white;color:#33415d;padding:10px 14px;border-radius:9px;font-weight:650;cursor:pointer}
+.layout{display:grid;grid-template-columns:255px minmax(0,1fr);gap:22px;align-items:start}.sidebar,.panel{background:white;border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow)}.sidebar{padding:18px;position:sticky;top:18px}.side-title{font-weight:750;margin:2px 0 16px}.step{display:flex;gap:12px;padding:11px 8px;border-radius:10px;color:#758096;margin:3px 0;align-items:center}.step .num{width:28px;height:28px;border-radius:50%;border:1px solid #d8deea;display:grid;place-items:center;font-size:12px;font-weight:750;flex:none;background:white}.step.active{background:var(--blue2);color:var(--blue);font-weight:750}.step.active .num{background:var(--blue);color:white;border-color:var(--blue)}.step.done{color:var(--green)}.step.done .num{background:#e7f6ef;color:var(--green);border-color:#bfe8d4}.step small{display:block;font-size:11px;font-weight:450;color:#8993a5}
+.progress-note{border-top:1px solid var(--line);margin-top:18px;padding-top:15px;color:var(--muted);font-size:12px}.progress-track{height:5px;background:#edf0f6;border-radius:9px;margin:9px 0 5px;overflow:hidden}.progress-fill{height:100%;width:20%;background:var(--blue);transition:width .2s}
+.panel{overflow:hidden}.panel-head{padding:23px 27px 18px;border-bottom:1px solid var(--line)}.panel-head h2{margin:0 0 4px;font-size:19px}.panel-head p{margin:0;color:var(--muted);font-size:13px}.panel-body{padding:24px 27px 28px;min-height:430px}.section-label{font-size:12px;font-weight:800;color:#52617a;text-transform:uppercase;letter-spacing:.07em;margin:2px 0 15px}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:17px 18px}.field{min-width:0}.field.full{grid-column:1/-1}label{display:block;font-weight:650;font-size:12px;margin-bottom:7px;color:#354158}label .req{color:var(--red)}input,select,textarea{width:100%;border:1px solid #dce2ec;border-radius:8px;padding:11px 12px;background:#fff;color:var(--ink);font:inherit;outline:none;min-height:42px}input:focus,select:focus,textarea:focus{border-color:#7894ec;box-shadow:0 0 0 3px #3157c817}input[type=file]{padding:8px;font-size:12px}textarea{resize:vertical;min-height:82px}.hint{font-size:11px;color:#8490a2;margin-top:5px}.checkrow{display:flex;align-items:flex-start;gap:9px;padding:12px;border:1px solid var(--line);border-radius:9px;background:#fbfcff}.checkrow input{width:16px;min-height:16px;margin:2px 0 0}.checkrow label{margin:0;font-weight:550;line-height:1.4}.chips{display:flex;flex-wrap:wrap;gap:8px}.chip{border:1px solid #dce2ec;border-radius:20px;padding:7px 11px;font-size:12px;color:#536078;display:flex;align-items:center;gap:6px}.chip input{width:14px;min-height:14px;margin:0}.notice{background:#f5f8ff;border:1px solid #dce6ff;border-radius:9px;padding:12px 14px;color:#53627d;font-size:12px;margin-bottom:18px}.actions{display:flex;justify-content:space-between;gap:10px;padding:17px 27px;border-top:1px solid var(--line);background:#fcfdff}.btn{border:0;border-radius:8px;padding:11px 17px;font:inherit;font-weight:700;cursor:pointer}.btn.primary{background:var(--blue);color:white}.btn.secondary{background:white;border:1px solid var(--line);color:#47546c}.btn:disabled{opacity:.4;cursor:not-allowed}.hidden{display:none!important}.error{color:var(--red);font-size:11px;margin-top:4px}.review-group{border:1px solid var(--line);border-radius:10px;margin-bottom:14px;overflow:hidden}.review-title{background:#f8faff;padding:10px 13px;font-weight:750;font-size:12px;display:flex;justify-content:space-between}.review-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px;padding:14px}.review-item span{display:block;color:#8993a5;font-size:11px}.review-item strong{font-size:13px;font-weight:650;overflow-wrap:anywhere}.success{padding:30px;text-align:center}.success-icon{width:54px;height:54px;border-radius:50%;background:#e8f7ef;color:var(--green);display:grid;place-items:center;font-size:26px;margin:0 auto 14px}.success h3{margin:0 0 7px}.success p{color:var(--muted);max-width:480px;margin:0 auto 18px}.footer-note{text-align:center;color:#9aa3b2;font-size:11px;margin:18px}
+@media(max-width:800px){.layout{grid-template-columns:1fr}.sidebar{position:static;padding:12px;overflow:auto}.steps{display:flex;min-width:650px}.step{flex:1}.step small,.progress-note{display:none}.heading{align-items:flex-start}.topright{display:none}}
+@media(max-width:560px){.wrap{padding:0 12px;margin:20px auto}.heading h1{font-size:23px}.grid,.review-grid{grid-template-columns:1fr}.panel-head,.panel-body{padding:19px}.actions{padding:14px 19px}.topbar{padding:0 16px}.back{padding:8px 10px}}
+</style>
+</head>
+<body>
+<header class="topbar"><div class="brand"><div class="logo">E</div>EduSphere</div><div class="topright">Institution Administration&nbsp; · &nbsp;Staff Management</div></header>
+<main class="wrap">
+  <div class="heading"><div><div class="eyebrow">Staff management</div><h1>Create teacher profile</h1><p>Add a teacher's personal, employment and teaching information to your institution.</p></div><button class="back" type="button" onclick="alert('Connect this action to the staff directory.')">← Back to teachers</button></div>
+  <div class="layout">
+    <aside class="sidebar"><div class="side-title">Registration steps</div><div class="steps" id="steps">
+      <div class="step active"><span class="num">1</span><div>Personal details<small>Identity and contact</small></div></div>
+      <div class="step"><span class="num">2</span><div>Employment<small>Role and staff record</small></div></div>
+      <div class="step"><span class="num">3</span><div>Qualifications<small>Education and documents</small></div></div>
+      <div class="step"><span class="num">4</span><div>Teaching assignment<small>Classes and subjects</small></div></div>
+      <div class="step"><span class="num">5</span><div>Account & review<small>Access and confirmation</small></div></div>
+    </div><div class="progress-note"><div id="progressText">Step 1 of 5</div><div class="progress-track"><div class="progress-fill" id="progressFill"></div></div><span id="progressPercent">20% completed</span></div></aside>
+    <section class="panel">
+      <div class="panel-head"><h2 id="stepTitle">Personal details</h2><p id="stepDesc">Start with the teacher's identity and contact information.</p></div>
+      <form id="teacherForm" novalidate>
+      <div class="panel-body">
+        <section class="page" data-page="0">
+          <div class="section-label">Basic information</div>
+          <div class="grid">
+            <div class="field"><label>First name <span class="req">*</span></label><input name="firstName" required placeholder="e.g. John"></div>
+            <div class="field"><label>Last name <span class="req">*</span></label><input name="lastName" required placeholder="e.g. Nkem"></div>
+            <div class="field"><label>Middle name</label><input name="middleName" placeholder="Optional"></div>
+            <div class="field"><label>Gender <span class="req">*</span></label><select name="gender" required><option value="">Select gender</option><option>Female</option><option>Male</option><option>Prefer not to say</option></select></div>
+            <div class="field"><label>Date of birth</label><input type="date" name="dob"></div>
+            <div class="field"><label>Place of birth</label><input name="birthPlace" placeholder="Town / City"></div>
+            <div class="field"><label>Nationality</label><input name="nationality" value="Cameroonian"></div>
+            <div class="field"><label>National ID / Passport number</label><input name="identityNumber" placeholder="Enter identification number"></div>
+          </div>
+          <div class="section-label" style="margin-top:25px">Contact information</div>
+          <div class="grid">
+            <div class="field"><label>Email address <span class="req">*</span></label><input type="email" name="email" required placeholder="teacher@example.com"></div>
+            <div class="field"><label>Phone number <span class="req">*</span></label><input type="tel" name="phone" required placeholder="+237 6XX XXX XXX"></div>
+            <div class="field full"><label>Residential address</label><textarea name="address" placeholder="Street, town / city, region"></textarea></div>
+            <div class="field"><label>Profile photograph</label><input type="file" name="photo" accept="image/*"><div class="hint">JPG or PNG. Upload a clear passport-style photo.</div></div>
+            <div class="field"><label>National ID / passport copy</label><input type="file" name="idCopy" accept=".pdf,image/*"></div>
+          </div>
+          <div class="section-label" style="margin-top:25px">Emergency contact</div>
+          <div class="grid">
+            <div class="field"><label>Contact full name</label><input name="emergencyName"></div>
+            <div class="field"><label>Relationship</label><input name="emergencyRelationship" placeholder="e.g. Spouse, sibling"></div>
+            <div class="field"><label>Phone number</label><input type="tel" name="emergencyPhone"></div>
+            <div class="field"><label>Email address</label><input type="email" name="emergencyEmail"></div>
+          </div>
+        </section>
+        <section class="page hidden" data-page="1">
+          <div class="notice">The employee number should be generated by EduSphere and remain unique within the institution. The sample value below is a display-only placeholder.</div>
+          <div class="section-label">Employment details</div>
+          <div class="grid">
+            <div class="field"><label>Employee number</label><input name="employeeNumber" value="Auto-generated on save" readonly><div class="hint">Final staff ID is assigned by the system.</div></div>
+            <div class="field"><label>Employment type <span class="req">*</span></label><select name="employmentType" required><option value="">Select employment type</option><option>Permanent</option><option>Contract</option><option>Part-time</option><option>Temporary</option><option>Volunteer</option></select></div>
+            <div class="field"><label>Job title / designation <span class="req">*</span></label><input name="designation" required placeholder="e.g. Mathematics Teacher"></div>
+            <div class="field"><label>Department</label><select name="department"><option value="">Select department</option><option>Sciences</option><option>Arts</option><option>Languages</option><option>Commercial</option><option>Humanities</option><option>ICT</option><option>Administration</option><option>Other</option></select></div>
+            <div class="field"><label>Date employed <span class="req">*</span></label><input type="date" name="hireDate" required></div>
+            <div class="field"><label>Employment status</label><select name="employmentStatus"><option>Active</option><option>On probation</option><option>On leave</option><option>Inactive</option></select></div>
+            <div class="field"><label>Work email (if different)</label><input type="email" name="workEmail" placeholder="name@school.edu"></div>
+            <div class="field"><label>Staff category</label><select name="staffCategory"><option value="">Select category</option><option>Teaching staff</option><option>Academic support</option><option>School leadership</option></select></div>
+          </div>
+          <div class="section-label" style="margin-top:25px">Additional employment information</div>
+          <div class="grid">
+            <div class="field"><label>Reports to</label><input name="reportsTo" placeholder="Principal / Head of Department"></div>
+            <div class="field"><label>Work location / campus</label><input name="campus" placeholder="Main campus"></div>
+            <div class="field full"><label>Employment notes</label><textarea name="employmentNotes" placeholder="Optional internal notes"></textarea></div>
+          </div>
+        </section>
+        <section class="page hidden" data-page="2">
+          <div class="section-label">Academic and professional qualifications</div>
+          <div class="grid">
+            <div class="field"><label>Highest qualification <span class="req">*</span></label><select name="qualification" required><option value="">Select qualification</option><option>GCE A/L</option><option>Certificate</option><option>Diploma</option><option>HND</option><option>Bachelor's degree</option><option>Postgraduate Diploma</option><option>Master's degree</option><option>Doctorate / PhD</option><option>Other</option></select></div>
+            <div class="field"><label>Area of specialization <span class="req">*</span></label><input name="specialization" required placeholder="e.g. Mathematics Education"></div>
+            <div class="field"><label>Institution attended</label><input name="institutionAttended" placeholder="Name of institution"></div>
+            <div class="field"><label>Year obtained</label><input type="number" name="qualificationYear" min="1950" max="2100" placeholder="e.g. 2020"></div>
+            <div class="field"><label>Professional teaching certificate</label><select name="teachingCertificate"><option value="">Select certificate</option><option>Grade I Teacher Diploma (CAPIEMP)</option><option>Grade II Teacher Certificate</option><option>Dip.Ed</option><option>B.Ed</option><option>PGDE</option><option>Other</option><option>Not applicable</option></select></div>
+            <div class="field"><label>Years of teaching experience</label><input type="number" name="experience" min="0" max="60" placeholder="e.g. 5"></div>
+            <div class="field"><label>Qualification certificate</label><input type="file" name="qualificationFile" accept=".pdf,image/*"></div>
+            <div class="field"><label>CV / résumé</label><input type="file" name="cvFile" accept=".pdf,.doc,.docx"></div>
+            <div class="field full"><label>Other certifications / professional development</label><textarea name="otherCertifications" placeholder="List relevant certificates, workshops or professional memberships"></textarea></div>
+          </div>
+        </section>
+        <section class="page hidden" data-page="3">
+          <div class="notice">Select the classes or levels and subjects this teacher is assigned to teach. Actual options should be loaded from the institution's configured academic structure.</div>
+          <div class="section-label">Teaching scope</div>
+          <div class="grid">
+            <div class="field"><label>Academic year <span class="req">*</span></label><select name="academicYear" required><option value="">Select academic year</option><option>2026/2027</option><option>2025/2026</option><option>2027/2028</option></select></div>
+            <div class="field"><label>Primary teaching level <span class="req">*</span></label><select name="teachingLevel" id="teachingLevel" required><option value="">Select level</option><option>Primary</option><option>Secondary</option><option>University / Higher Institution</option><option>Multiple levels</option></select></div>
+            <div class="field full"><label>Classes / levels assigned</label><div class="chips" id="classOptions">
+              <label class="chip"><input type="checkbox" name="classes" value="Class 1"> Class 1</label><label class="chip"><input type="checkbox" name="classes" value="Class 2"> Class 2</label><label class="chip"><input type="checkbox" name="classes" value="Form 1"> Form 1</label><label class="chip"><input type="checkbox" name="classes" value="Form 2"> Form 2</label><label class="chip"><input type="checkbox" name="classes" value="Form 3"> Form 3</label><label class="chip"><input type="checkbox" name="classes" value="Form 4"> Form 4</label><label class="chip"><input type="checkbox" name="classes" value="Form 5"> Form 5</label><label class="chip"><input type="checkbox" name="classes" value="Lower Sixth"> Lower Sixth</label><label class="chip"><input type="checkbox" name="classes" value="Upper Sixth"> Upper Sixth</label><label class="chip"><input type="checkbox" name="classes" value="Year 1"> Year 1</label><label class="chip"><input type="checkbox" name="classes" value="Year 2"> Year 2</label><label class="chip"><input type="checkbox" name="classes" value="Year 3"> Year 3</label>
+            </div><div class="hint">Demo options only. In production, populate from the institution's classes/programmes and stream configuration.</div></div>
+            <div class="field full"><label>Subjects / courses assigned</label><div class="chips">
+              <label class="chip"><input type="checkbox" name="subjects" value="Mathematics"> Mathematics</label><label class="chip"><input type="checkbox" name="subjects" value="English Language"> English Language</label><label class="chip"><input type="checkbox" name="subjects" value="French"> French</label><label class="chip"><input type="checkbox" name="subjects" value="Physics"> Physics</label><label class="chip"><input type="checkbox" name="subjects" value="Chemistry"> Chemistry</label><label class="chip"><input type="checkbox" name="subjects" value="Biology"> Biology</label><label class="chip"><input type="checkbox" name="subjects" value="Computer Science"> Computer Science</label><label class="chip"><input type="checkbox" name="subjects" value="Economics"> Economics</label><label class="chip"><input type="checkbox" name="subjects" value="History"> History</label><label class="chip"><input type="checkbox" name="subjects" value="Geography"> Geography</label>
+            </div><div class="hint">A teacher may be assigned multiple subjects/courses and multiple classes.</div></div>
+            <div class="field"><label>Class teacher / form tutor?</label><select name="isClassTeacher"><option>No</option><option>Yes</option></select></div>
+            <div class="field"><label>Homeroom / class responsibility</label><input name="homeroom" placeholder="e.g. Form 3A (if applicable)"></div>
+            <div class="field full"><label>Assignment notes</label><textarea name="assignmentNotes" placeholder="Optional teaching load or timetable notes"></textarea></div>
+          </div>
+        </section>
+        <section class="page hidden" data-page="4">
+          <div class="section-label">Teacher portal access</div>
+          <div class="notice">Creating a staff profile and creating a login account are separate actions. If access is enabled, the system should send a secure invitation or activation link. Never set a default password in this form.</div>
+          <div class="grid">
+            <div class="field"><label>Create teacher login account?</label><select name="createAccount" id="createAccount"><option value="Yes">Yes, invite teacher</option><option value="No">No, create profile only</option></select></div>
+            <div class="field"><label>Login email</label><input type="email" name="loginEmail" id="loginEmail" placeholder="Uses work email or personal email"></div>
+            <div class="field"><label>Initial role</label><select name="systemRole"><option>Teacher</option><option>Head of Department</option><option>Academic Coordinator</option></select><div class="hint">Grant additional permissions through the institution's role and permission settings.</div></div>
+            <div class="field"><label>Account activation</label><select name="activation"><option>Send invitation email</option><option>Activate after admin approval</option></select></div>
+          </div>
+          <div class="section-label" style="margin-top:24px">Review teacher information</div>
+          <div id="review"></div>
+          <div class="checkrow"><input type="checkbox" id="confirm" required><label for="confirm">I confirm that the information entered is accurate and that I am authorized to create this teacher profile.</label></div>
+        </section>
+        <section class="page hidden" data-page="5">
+          <div class="success"><div class="success-icon">✓</div><h3>Teacher profile ready</h3><p>This is a front-end demonstration. Connect the form to your FastAPI staff endpoint to save the teacher, upload documents, create the optional user account and assign teaching responsibilities.</p><button class="btn primary" type="button" onclick="location.reload()">Create another teacher</button></div>
+        </section>
+      </div>
+      <div class="actions" id="formActions"><button class="btn secondary" type="button" id="prevBtn" disabled>Previous</button><div><button class="btn primary" type="button" id="nextBtn">Continue →</button><button class="btn primary hidden" type="submit" id="submitBtn">Create teacher</button></div></div>
+      </form>
+    </section>
+  </div>
+  <div class="footer-note">EduSphere · Simplifying School Management, Empowering Education</div>
+</main>
+<script>
+const titles=[
+ ['Personal details',"Start with the teacher's identity and contact information."],
+ ['Employment information',"Capture the teacher's position and employment record."],
+ ['Academic qualifications',"Record education, teaching credentials and supporting documents."],
+ ['Teaching assignments',"Assign the teacher to the appropriate classes and subjects."],
+ ['Account & review',"Choose portal access and verify the details before creating the profile."]
+];
+let current=0;
+const pages=[...document.querySelectorAll('.page')], steps=[...document.querySelectorAll('.step')];
+const form=document.getElementById('teacherForm');
+function showPage(n){
+ current=n; pages.forEach((p,i)=>p.classList.toggle('hidden',i!==n));
+ steps.forEach((s,i)=>{s.classList.toggle('active',i===n);s.classList.toggle('done',i<n);s.querySelector('.num').textContent=i<n?'✓':i+1});
+ document.getElementById('stepTitle').textContent=titles[Math.min(n,4)][0];
+ document.getElementById('stepDesc').textContent=titles[Math.min(n,4)][1];
+ document.getElementById('progressText').textContent=`Step ${Math.min(n+1,5)} of 5`;
+ document.getElementById('progressFill').style.width=`${Math.min(n+1,5)*20}%`;
+ document.getElementById('progressPercent').textContent=`${Math.min(n+1,5)*20}% completed`;
+ document.getElementById('prevBtn').disabled=n===0;
+ document.getElementById('nextBtn').classList.toggle('hidden',n>=4);
+ document.getElementById('submitBtn').classList.toggle('hidden',n!==4);
+ document.getElementById('formActions').classList.toggle('hidden',n===5);
+ if(n===4) buildReview();
+ window.scrollTo({top:0,behavior:'smooth'});
+}
+function validatePage(){
+ const page=pages[current]; let valid=true;
+ page.querySelectorAll('.error').forEach(e=>e.remove());
+ page.querySelectorAll('[required]').forEach(el=>{
+  if(el.type==='checkbox'&&!el.checked){valid=false;return}
+  if(!el.value.trim() || (el.type==='email'&&!el.checkValidity())){
+   valid=false; const err=document.createElement('div');err.className='error';err.textContent='This field is required or invalid.';el.insertAdjacentElement('afterend',err);
+  }
+ });
+ if(current===3){
+  const checked=page.querySelectorAll('input[name="classes"]:checked').length;
+  if(!checked){valid=false;alert('Please select at least one class or level assignment.');}
+ }
+ return valid;
+}
+document.getElementById('nextBtn').addEventListener('click',()=>{if(validatePage())showPage(current+1)});
+document.getElementById('prevBtn').addEventListener('click',()=>showPage(Math.max(0,current-1)));
+function val(name){const el=form.elements[name];return el?((el.value||'').trim()||'—'):'—'}
+function selected(name){return [...form.querySelectorAll(`input[name="${name}"]:checked`)].map(x=>x.value).join(', ')||'—'}
+function group(title,items){return `<div class="review-group"><div class="review-title">${title}</div><div class="review-grid">${items.map(([k,v])=>`<div class="review-item"><span>${k}</span><strong>${escapeHtml(v)}</strong></div>`).join('')}</div></div>`}
+function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function buildReview(){
+ const full=[val('firstName'),val('middleName'),val('lastName')].filter(x=>x!=='—').join(' ');
+ document.getElementById('review').innerHTML=
+ group('Personal details',[['Full name',full],['Gender',val('gender')],['Date of birth',val('dob')],['Email',val('email')],['Phone',val('phone')],['Address',val('address')]])+
+ group('Employment',[['Employment type',val('employmentType')],['Designation',val('designation')],['Department',val('department')],['Date employed',val('hireDate')],['Status',val('employmentStatus')]])+
+ group('Qualifications',[['Highest qualification',val('qualification')],['Specialization',val('specialization')],['Institution',val('institutionAttended')],['Teaching certificate',val('teachingCertificate')],['Experience (years)',val('experience')]])+
+ group('Teaching assignments',[['Academic year',val('academicYear')],['Teaching level',val('teachingLevel')],['Classes',selected('classes')],['Subjects / courses',selected('subjects')],['Class teacher',val('isClassTeacher')],['Homeroom',val('homeroom')]])+
+ group('Portal access',[['Create account',val('createAccount')],['Login email',val('loginEmail')],['Role',val('systemRole')],['Activation',val('activation')]]);
+}
+document.getElementById('createAccount').addEventListener('change',e=>{document.getElementById('loginEmail').disabled=e.target.value==='No';});
+form.addEventListener('submit',e=>{
+ e.preventDefault();if(!validatePage())return;
+ // Demo only: replace with multipart/form-data API submission.
+ showPage(5);
+});
+</script>
+</body></html>

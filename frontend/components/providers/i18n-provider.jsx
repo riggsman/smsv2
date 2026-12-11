@@ -1,0 +1,135 @@
+import { jsx as _jsx } from "react/jsx-runtime";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { useAuthStore } from "@/lib/store/auth";
+import { languageTag, normalizeLanguage, setCurrentLanguage, translateKey, translateText, } from "@/lib/i18n/translate";
+const I18nContext = createContext({
+    language: "FR",
+    setLanguage: () => undefined,
+    t: (key) => key,
+    tr: (value) => value,
+});
+const translatedAttributes = ["placeholder", "aria-label", "title", "alt"];
+function shouldSkip(node) {
+    const element = node.nodeType === Node.ELEMENT_NODE ? node : node.parentElement;
+    if (!element)
+        return false;
+    return Boolean(element.closest("script, style, [data-no-translate], [translate='no']"));
+}
+function translateElement(element, language) {
+    for (const attribute of translatedAttributes) {
+        const value = element.getAttribute(attribute);
+        if (!value)
+            continue;
+        const translated = translateText(value, language);
+        if (translated !== value)
+            element.setAttribute(attribute, translated);
+    }
+    if (element instanceof HTMLInputElement && ["button", "submit", "reset"].includes(element.type)) {
+        const translated = translateText(element.value, language);
+        if (translated !== element.value)
+            element.value = translated;
+    }
+}
+function translateDocument(language) {
+    if (typeof document === "undefined")
+        return;
+    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    const nodes = [];
+    while (walker.nextNode()) {
+        const node = walker.currentNode;
+        if (!node.nodeValue?.trim() || shouldSkip(node))
+            continue;
+        nodes.push(node);
+    }
+    for (const node of nodes) {
+        const original = node.nodeValue ?? "";
+        const translated = translateText(original, language);
+        if (translated !== original)
+            node.nodeValue = translated;
+    }
+    for (const element of Array.from(document.body.querySelectorAll("*"))) {
+        if (shouldSkip(element))
+            continue;
+        translateElement(element, language);
+    }
+    const translatedTitle = translateText(document.title, language);
+    if (translatedTitle !== document.title)
+        document.title = translatedTitle;
+}
+function readCookieLanguage() {
+    if (typeof document === "undefined")
+        return "FR";
+    const match = document.cookie.match(/(?:^|;\s*)(?:language|locale)=([^;]+)/);
+    return normalizeLanguage(match?.[1]);
+}
+export function I18nProvider({ children }) {
+    const storedLanguage = useAuthStore((state) => state.user?.language);
+    const updateLanguage = useAuthStore((state) => state.updateLanguage);
+    const [cookieLanguage, setCookieLanguage] = useState("FR");
+    const language = normalizeLanguage(storedLanguage ?? cookieLanguage);
+    const languageRef = useRef(language);
+    languageRef.current = language;
+    useEffect(() => {
+        setCookieLanguage(readCookieLanguage());
+    }, []);
+    useEffect(() => {
+        setCurrentLanguage(language);
+        document.documentElement.lang = language.toLowerCase();
+        document.cookie = `language=${language}; path=/; max-age=31536000; sameSite=lax`;
+        document.cookie = `locale=${language.toLowerCase()}; path=/; max-age=31536000; sameSite=lax`;
+        translateDocument(language);
+    }, [language]);
+    useEffect(() => {
+        let frame = 0;
+        const observer = new MutationObserver(() => {
+            if (frame)
+                cancelAnimationFrame(frame);
+            frame = requestAnimationFrame(() => {
+                frame = 0;
+                translateDocument(languageRef.current);
+            });
+        });
+        observer.observe(document.body, {
+            subtree: true,
+            childList: true,
+            characterData: true,
+            attributes: true,
+            attributeFilter: [...translatedAttributes],
+        });
+        return () => {
+            observer.disconnect();
+            if (frame)
+                cancelAnimationFrame(frame);
+        };
+    }, []);
+    useEffect(() => {
+        const nativeAlert = window.alert.bind(window);
+        const nativeConfirm = window.confirm.bind(window);
+        const nativePrompt = window.prompt.bind(window);
+        window.alert = (message) => nativeAlert(translateText(String(message ?? ""), languageRef.current));
+        window.confirm = (message) => nativeConfirm(translateText(String(message ?? ""), languageRef.current));
+        window.prompt = (message, defaultValue) => nativePrompt(translateText(String(message ?? ""), languageRef.current), translateText(String(defaultValue ?? ""), languageRef.current));
+        return () => {
+            window.alert = nativeAlert;
+            window.confirm = nativeConfirm;
+            window.prompt = nativePrompt;
+        };
+    }, []);
+    const setLanguage = useCallback((nextLanguage) => {
+        updateLanguage(nextLanguage);
+        languageRef.current = nextLanguage;
+        setCurrentLanguage(nextLanguage);
+        document.documentElement.lang = nextLanguage.toLowerCase();
+        document.cookie = `language=${nextLanguage}; path=/; max-age=31536000; sameSite=lax`;
+        document.cookie = `locale=${nextLanguage.toLowerCase()}; path=/; max-age=31536000; sameSite=lax`;
+        translateDocument(nextLanguage);
+    }, [updateLanguage]);
+    const t = useCallback((key) => translateKey(language, key), [language]);
+    const tr = useCallback((value) => translateText(value, language), [language]);
+    const value = useMemo(() => ({ language, setLanguage, t, tr }), [language, setLanguage, t, tr]);
+    return _jsx(I18nContext.Provider, { value: value, children: children });
+}
+export function useI18n() {
+    return useContext(I18nContext);
+}
+export { languageTag };

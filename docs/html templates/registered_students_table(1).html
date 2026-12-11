@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Registered Students | EduSphere</title>
+<style>
+:root{--primary:#2563eb;--primary-dark:#1d4ed8;--ink:#172033;--muted:#64748b;--line:#e2e8f0;--page:#f4f7fb;--surface:#fff;--soft:#eff6ff;--green:#15803d;--amber:#b45309;--red:#dc2626;--radius:14px}
+*{box-sizing:border-box}body{margin:0;background:var(--page);color:var(--ink);font:14px/1.5 Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif}
+button,input,select{font:inherit}button{cursor:pointer}
+.app{max-width:1440px;margin:32px auto;padding:0 22px 48px}
+.topbar{display:flex;align-items:center;justify-content:space-between;gap:15px;margin-bottom:25px}
+.brand{display:flex;align-items:center;gap:12px;font-size:19px;font-weight:800}.brand-mark{width:42px;height:42px;background:var(--primary);color:white;border-radius:12px;display:grid;place-items:center;font-size:20px}
+.top-meta{color:var(--muted);font-size:13px}
+.heading-row{display:flex;align-items:flex-start;justify-content:space-between;gap:20px}.heading-row h1{font-size:27px;letter-spacing:-.6px;margin:0 0 5px}.heading-row p{margin:0;color:var(--muted)}
+.btn{border:1px solid var(--line);background:#fff;color:#334155;border-radius:9px;padding:10px 14px;font-size:13px;font-weight:700;display:inline-flex;align-items:center;justify-content:center;gap:7px;white-space:nowrap}
+.btn.primary{background:var(--primary);border-color:var(--primary);color:#fff}.btn.primary:hover{background:var(--primary-dark)}
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:15px;margin:24px 0}
+.stat{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:17px 18px}.stat-label{font-size:12px;color:var(--muted);font-weight:600}.stat-value{font-size:25px;font-weight:800;margin-top:5px;letter-spacing:-.5px}.stat-note{font-size:11px;color:#94a3b8;margin-top:2px}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);box-shadow:0 8px 24px rgba(15,23,42,.035);overflow:hidden}
+.toolbar{padding:18px 20px;display:flex;align-items:center;justify-content:space-between;gap:14px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.toolbar-left{display:flex;align-items:center;gap:10px;flex:1;min-width:240px}
+.search{position:relative;max-width:330px;width:100%}.search input{width:100%;padding:10px 12px 10px 36px;border:1px solid #d7dfeb;border-radius:9px;outline:none}.search input:focus,select:focus{border-color:var(--primary);box-shadow:0 0 0 3px rgba(37,99,235,.1)}.search span{position:absolute;left:12px;top:8px;color:#94a3b8;font-size:17px}
+.filters{display:flex;gap:9px;flex-wrap:wrap}.filters select{border:1px solid #d7dfeb;border-radius:9px;background:white;color:#475569;padding:10px 30px 10px 11px;outline:none;font-size:12px}
+.table-wrap{overflow-x:auto}table{width:100%;border-collapse:collapse;min-width:1050px}
+thead th{text-align:left;background:#f8fafc;color:#64748b;font-size:11px;text-transform:uppercase;letter-spacing:.055em;font-weight:800;padding:13px 15px;border-bottom:1px solid var(--line);white-space:nowrap}
+tbody td{padding:14px 15px;border-bottom:1px solid #edf1f6;vertical-align:middle;white-space:nowrap;font-size:13px}
+tbody tr:hover{background:#fbfdff}tbody tr:last-child td{border-bottom:0}
+.student{display:flex;align-items:center;gap:10px;min-width:180px}.avatar{width:35px;height:35px;border-radius:50%;display:grid;place-items:center;background:#eaf1ff;color:#2455b5;font-weight:800;font-size:11px;flex:0 0 35px}.student-name{font-weight:750;color:#1e293b}.student-sub{font-size:11px;color:#94a3b8;margin-top:1px}
+.matricule{font-weight:700;font-variant-numeric:tabular-nums;color:#334155}
+.track{display:inline-flex;align-items:center;padding:4px 9px;border-radius:99px;font-size:11px;font-weight:750;background:#f1f5f9;color:#475569}.track.science{background:#eaf2ff;color:#1d4ed8}.track.arts{background:#f5edff;color:#7e22ce}.track.na{color:#94a3b8;background:#f8fafc}
+.status{display:inline-flex;align-items:center;gap:6px;font-size:11px;font-weight:700}.dot{width:7px;height:7px;border-radius:50%;background:var(--green)}.status.suspended{color:var(--amber)}.status.suspended .dot{background:#f59e0b}.status.active{color:var(--green)}
+.actions-cell{display:flex;align-items:center;gap:6px}.action{border:1px solid var(--line);background:#fff;border-radius:7px;padding:6px 9px;font-size:11px;font-weight:700;color:#475569}.action:hover{background:#f8fafc}.action.delete{color:var(--red);border-color:#fee2e2}.action.suspend{color:#a16207}
+.table-footer{padding:14px 20px;display:flex;align-items:center;justify-content:space-between;gap:12px;border-top:1px solid var(--line);color:var(--muted);font-size:12px}.pagination{display:flex;gap:6px}.page-btn{border:1px solid var(--line);border-radius:7px;background:white;padding:6px 10px;color:#475569;font-size:12px}.page-btn.current{background:var(--soft);border-color:#bfdbfe;color:var(--primary);font-weight:800}
+.empty{padding:42px;text-align:center;color:var(--muted)}
+.modal-backdrop{position:fixed;inset:0;background:rgba(15,23,42,.42);display:none;align-items:center;justify-content:center;padding:18px;z-index:5}.modal-backdrop.show{display:flex}.modal{width:min(460px,100%);background:white;border-radius:14px;padding:23px;box-shadow:0 20px 60px rgba(15,23,42,.2)}.modal h2{font-size:18px;margin:0 0 7px}.modal p{color:var(--muted);font-size:13px;margin:0 0 20px}.modal-actions{display:flex;justify-content:flex-end;gap:9px;margin-top:22px}.modal .btn.danger{background:var(--red);border-color:var(--red);color:white}.modal label{display:block;font-size:12px;font-weight:700;margin-bottom:6px}.modal input,.modal select{width:100%;padding:10px;border:1px solid var(--line);border-radius:8px}
+.toast{position:fixed;bottom:22px;right:22px;background:#172033;color:white;padding:12px 16px;border-radius:9px;font-size:13px;box-shadow:0 8px 25px #0002;display:none;z-index:10}.toast.show{display:block}
+@media(max-width:760px){.app{margin:18px auto;padding:0 12px 30px}.heading-row{align-items:flex-start}.heading-row h1{font-size:23px}.stats{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.stat{padding:13px}.stat-value{font-size:22px}.toolbar{align-items:stretch}.toolbar-left{min-width:100%}.search{max-width:none}.filters{width:100%}.filters select{flex:1;min-width:130px}.table-footer{align-items:flex-start;flex-direction:column}.top-meta{display:none}}
+@media(max-width:450px){.heading-row{flex-direction:column}.heading-row>.btn{width:100%}.stats{gap:8px}.stat-value{font-size:20px}}
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="topbar">
+    <div class="brand"><div class="brand-mark">E</div><span>EduSphere</span></div>
+    <div class="top-meta">Academic management&nbsp; · &nbsp;Students</div>
+  </header>
+
+  <div class="heading-row">
+    <div><h1>Registered Students</h1><p>View and manage students registered in your institution.</p></div>
+    <button class="btn primary" id="addStudent">＋ Add student</button>
+  </div>
+
+  <section class="stats" aria-label="Student statistics">
+    <div class="stat"><div class="stat-label">Total registered students</div><div class="stat-value" id="totalCount">248</div><div class="stat-note">Across all classes</div></div>
+    <div class="stat"><div class="stat-label">Active students</div><div class="stat-value" id="activeCount">241</div><div class="stat-note">Currently enrolled</div></div>
+    <div class="stat"><div class="stat-label">Suspended students</div><div class="stat-value" id="suspendedCount">7</div><div class="stat-note">Registration suspended</div></div>
+    <div class="stat"><div class="stat-label">Academic year</div><div class="stat-value" style="font-size:21px">2026/2027</div><div class="stat-note">Current academic session</div></div>
+  </section>
+
+  <section class="panel">
+    <div class="toolbar">
+      <div class="toolbar-left">
+        <div class="search"><span>⌕</span><input id="searchInput" type="search" placeholder="Search name or matricule..." aria-label="Search students"></div>
+      </div>
+      <div class="filters">
+        <select id="yearFilter" aria-label="Filter by academic year"><option value="">All academic years</option><option>2026/2027</option><option>2025/2026</option><option>2024/2025</option></select>
+        <select id="classFilter" aria-label="Filter by class"><option value="">All classes</option><option>Form 1</option><option>Form 2</option><option>Form 3</option><option>Form 4</option><option>Form 5</option><option>Lower Sixth</option><option>Upper Sixth</option><option>Year 1</option><option>Year 2</option><option>Year 3</option></select>
+        <select id="statusFilter" aria-label="Filter by status"><option value="">All statuses</option><option value="Active">Active</option><option value="Suspended">Suspended</option></select>
+      </div>
+    </div>
+
+    <div class="table-wrap">
+      <table>
+        <thead><tr>
+          <th>Student</th><th>Gender</th><th>Class / Level</th><th>Academic year</th><th>Matricule / Reg. No.</th><th>Track</th><th>Status</th><th>Actions</th>
+        </tr></thead>
+        <tbody id="studentRows"></tbody>
+      </table>
+      <div class="empty" id="emptyState" hidden>No students match your search or filters.</div>
+    </div>
+    <div class="table-footer"><span id="resultCount">Showing 6 of 248 students</span><div class="pagination"><button class="page-btn" disabled>‹</button><button class="page-btn current">1</button><button class="page-btn">2</button><button class="page-btn">3</button><button class="page-btn">…</button><button class="page-btn">›</button></div></div>
+  </section>
+</div>
+
+<div class="modal-backdrop" id="modalBackdrop" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+  <div class="modal">
+    <h2 id="modalTitle">Edit student</h2><p id="modalDescription">Update the student's registration details.</p>
+    <div id="modalFields"></div>
+    <div class="modal-actions"><button class="btn" id="cancelModal">Cancel</button><button class="btn primary" id="confirmModal">Save changes</button></div>
+  </div>
+</div>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+(() => {
+  // Demo records only. Replace this array with data returned by the students API.
+  let students = [
+    {id:1,name:'Ambe Ngwa Sarah',gender:'Female',className:'Form 5',year:'2026/2027',matricule:'EDU-2026-0012',track:'Science',status:'Active'},
+    {id:2,name:'Tabe Michael',gender:'Male',className:'Lower Sixth',year:'2026/2027',matricule:'EDU-2026-0013',track:'Arts',status:'Active'},
+    {id:3,name:'Ewane Grace',gender:'Female',className:'Year 2',year:'2026/2027',matricule:'UNI-2026-0084',track:'—',status:'Active'},
+    {id:4,name:'Mbah Daniel',gender:'Male',className:'Form 3',year:'2025/2026',matricule:'EDU-2025-0071',track:'—',status:'Suspended'},
+    {id:5,name:'Neba Carine',gender:'Female',className:'Upper Sixth',year:'2026/2027',matricule:'EDU-2026-0028',track:'Science',status:'Active'},
+    {id:6,name:'Fomusoh Brian',gender:'Male',className:'Year 1',year:'2026/2027',matricule:'UNI-2026-0101',track:'—',status:'Active'}
+  ];
+  const $ = id => document.getElementById(id);
+  let modalAction = null, selectedId = null;
+
+  function initials(name){return name.split(/\s+/).slice(0,2).map(p=>p[0]||'').join('').toUpperCase()}
+  function render(){
+    const query=$('searchInput').value.trim().toLowerCase(), year=$('yearFilter').value, cls=$('classFilter').value, status=$('statusFilter').value;
+    const filtered=students.filter(s=>(s.name.toLowerCase().includes(query)||s.matricule.toLowerCase().includes(query))&&(!year||s.year===year)&&(!cls||s.className===cls)&&(!status||s.status===status));
+    $('studentRows').innerHTML=filtered.map(s=>`<tr>
+      <td><div class="student"><div class="avatar">${initials(s.name)}</div><div><div class="student-name">${escapeHTML(s.name)}</div><div class="student-sub">Student ID: ${s.id}</div></div></div></td>
+      <td>${escapeHTML(s.gender)}</td><td>${escapeHTML(s.className)}</td><td>${escapeHTML(s.year)}</td>
+      <td><span class="matricule">${escapeHTML(s.matricule)}</span></td>
+      <td>${s.track==='—'?'<span class="track na">Not applicable</span>':`<span class="track ${s.track.toLowerCase()}">${escapeHTML(s.track)}</span>`}</td>
+      <td><span class="status ${s.status.toLowerCase()}"><span class="dot"></span>${s.status}</span></td>
+      <td><div class="actions-cell"><button class="action" data-action="view" data-id="${s.id}">View</button><button class="action" data-action="edit" data-id="${s.id}">Edit</button><button class="action suspend" data-action="suspend" data-id="${s.id}">${s.status==='Suspended'?'Reinstate':'Suspend'}</button><button class="action delete" data-action="delete" data-id="${s.id}">Delete</button></div></td>
+    </tr>`).join('');
+    $('emptyState').hidden=filtered.length!==0;
+    $('resultCount').textContent=`Showing ${filtered.length} of ${students.length} demo records`;
+    $('totalCount').textContent=students.length;
+    $('activeCount').textContent=students.filter(s=>s.status==='Active').length;
+    $('suspendedCount').textContent=students.filter(s=>s.status==='Suspended').length;
+  }
+  function escapeHTML(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+  function openModal(action,id){
+    modalAction=action;selectedId=id;
+    const student=students.find(s=>s.id===id);
+    if(action==='view'){
+      $('modalTitle').textContent='Student details';
+      $('modalDescription').textContent='View the student’s registration information.';
+      const rows=[['Full name',student.name],['Gender',student.gender],['Class / Level',student.className],['Academic year',student.year],['Matricule / Registration number',student.matricule],['Track',student.track==='—'?'Not applicable':student.track],['Registration status',student.status]];
+      $('modalFields').innerHTML='<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px">'+rows.map(([label,val])=>'<div style="padding:11px;border:1px solid #e2e8f0;border-radius:9px;min-width:0"><div style="font-size:11px;color:#64748b;margin-bottom:4px">'+escapeHTML(label)+'</div><div style="font-size:13px;font-weight:700;overflow-wrap:anywhere">'+escapeHTML(val)+'</div></div>').join('')+'</div>';
+      $('confirmModal').textContent='Close';
+      $('confirmModal').className='btn primary';
+      $('cancelModal').style.display='none';
+    } else if(action==='edit'){
+      $('cancelModal').style.display='inline-flex';
+      $('modalTitle').textContent='Edit student';
+      $('modalDescription').textContent='Update the student details. Changes here are local demo changes.';
+      $('modalFields').innerHTML=`
+        <label for="editName">Student name</label><input id="editName" value="${escapeHTML(student.name)}" style="margin-bottom:13px">
+        <label for="editGender">Gender</label><select id="editGender" style="margin-bottom:13px"><option ${student.gender==='Female'?'selected':''}>Female</option><option ${student.gender==='Male'?'selected':''}>Male</option><option ${student.gender==='Other'?'selected':''}>Other</option></select>
+        <label for="editClass">Class / Level</label><input id="editClass" value="${escapeHTML(student.className)}" style="margin-bottom:13px">
+        <label for="editYear">Academic year</label><input id="editYear" value="${escapeHTML(student.year)}" style="margin-bottom:13px">
+        <label for="editMatricule">Matricule / Registration number</label><input id="editMatricule" value="${escapeHTML(student.matricule)}" style="margin-bottom:13px">
+        <label for="editTrack">Track (secondary school only)</label><select id="editTrack"><option value="—" ${student.track==='—'?'selected':''}>Not applicable</option><option ${student.track==='Science'?'selected':''}>Science</option><option ${student.track==='Arts'?'selected':''}>Arts</option></select>`;
+      $('confirmModal').textContent='Save changes';
+    } else {
+      $('cancelModal').style.display='inline-flex';
+      const suspended=student.status==='Suspended';
+      $('modalTitle').textContent=action==='delete'?'Delete student?':suspended?'Reinstate student?':'Suspend student?';
+      $('modalDescription').textContent=action==='delete'?'This will remove the student from the displayed records. In production, follow your institution’s deletion and audit policy.':suspended?'This will restore the student’s active registration.':'This will suspend the student’s registration. The record will remain available for administrative reference.';
+      $('modalFields').innerHTML=action==='delete'?'<div style="padding:12px;background:#fff7f7;border:1px solid #fee2e2;border-radius:9px;font-size:12px;color:#991b1b">You are about to delete <strong>'+escapeHTML(student.name)+'</strong> ('+escapeHTML(student.matricule)+').</div>':'<div style="padding:12px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:9px;font-size:12px;color:#475569">Student: <strong>'+escapeHTML(student.name)+'</strong><br>Reference: <strong>'+escapeHTML(student.matricule)+'</strong></div>';
+      $('confirmModal').textContent=action==='delete'?'Delete student':suspended?'Reinstate student':'Suspend student';
+      $('confirmModal').className=action==='delete'?'btn danger':'btn primary';
+    }
+    $('modalBackdrop').classList.add('show');
+  }
+  function closeModal(){$('modalBackdrop').classList.remove('show');modalAction=null;selectedId=null}
+  function toast(message){$('toast').textContent=message;$('toast').classList.add('show');setTimeout(()=>$('toast').classList.remove('show'),2600)}
+  document.querySelectorAll('#searchInput,#yearFilter,#classFilter,#statusFilter').forEach(el=>el.addEventListener('input',render));
+  $('studentRows').addEventListener('click',e=>{
+    const btn=e.target.closest('button[data-action]');if(!btn)return;
+    const id=Number(btn.dataset.id),action=btn.dataset.action;
+    openModal(action,id);
+  });
+  $('cancelModal').addEventListener('click',closeModal);
+  $('modalBackdrop').addEventListener('click',e=>{if(e.target===$('modalBackdrop'))closeModal()});
+  $('confirmModal').addEventListener('click',()=>{
+    if(modalAction==='view'){closeModal();return;}
+    const s=students.find(x=>x.id===selectedId);if(!s)return;
+    if(modalAction==='edit'){
+      const name=$('editName').value.trim();if(!name){$('editName').focus();return}
+      Object.assign(s,{name,gender:$('editGender').value,className:$('editClass').value.trim(),year:$('editYear').value.trim(),matricule:$('editMatricule').value.trim(),track:$('editTrack').value});
+      toast('Student details updated.');
+    }else if(modalAction==='delete'){
+      students=students.filter(x=>x.id!==selectedId);toast('Student removed from demo records.');
+    }else{
+      s.status=s.status==='Suspended'?'Active':'Suspended';toast(s.status==='Suspended'?'Student registration suspended.':'Student registration reinstated.');
+    }
+    closeModal();render();
+  });
+  $('addStudent').addEventListener('click',()=>toast('Connect this button to the Student Admission form.'));
+  render();
+})();
+</script>
+</body>
+</html>

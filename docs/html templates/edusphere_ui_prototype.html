@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>EduSphere | Product UI Prototype</title>
+<style>
+:root{--navy:#14243a;--navy2:#1d3553;--green:#15966b;--green2:#e8f6f0;--gold:#e5b64b;--bg:#f4f7fb;--surface:#fff;--text:#243247;--muted:#748197;--line:#e5eaf1;--red:#d95757;--blue:#477bd1;--shadow:0 8px 24px rgba(20,36,58,.06)}
+*{box-sizing:border-box}body{margin:0;font:14px/1.45 Inter,Segoe UI,Arial,sans-serif;background:var(--bg);color:var(--text)}button,input,select{font:inherit}button{cursor:pointer}.app{min-height:100vh}.topbar{height:68px;background:#fff;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;padding:0 26px;position:sticky;top:0;z-index:5}.brand{display:flex;align-items:center;gap:11px;font-weight:800;font-size:18px;color:var(--navy)}.logo{height:36px;width:36px;border-radius:11px;background:linear-gradient(135deg,var(--green),#0d6f55);display:grid;place-items:center;color:white;font-weight:900}.top-actions{display:flex;align-items:center;gap:13px}.switcher{border:1px solid var(--line);background:#f8fafc;padding:8px 12px;border-radius:9px;color:var(--navy);font-weight:700}.avatar{width:34px;height:34px;border-radius:50%;background:#e9eef7;color:var(--navy);display:grid;place-items:center;font-weight:800}.layout{display:flex;min-height:calc(100vh - 68px)}.sidebar{width:255px;background:var(--navy);color:#d8e1ec;padding:20px 13px;flex-shrink:0;display:flex;flex-direction:column}.side-label{font-size:10px;letter-spacing:1.4px;color:#8293a9;font-weight:800;padding:14px 12px 7px}.nav-item{border:0;background:transparent;color:#cbd6e3;width:100%;text-align:left;padding:10px 12px;border-radius:8px;margin:2px 0;display:flex;gap:11px;align-items:center;font-size:13px}.nav-item:hover{background:#203954;color:#fff}.nav-item.active{background:#1c765d;color:white;font-weight:700}.nav-ico{width:18px;text-align:center;opacity:.9}.side-foot{margin-top:auto;padding:14px 12px;color:#90a0b4;font-size:11px;border-top:1px solid #2b4059}.main{flex:1;min-width:0;padding:27px 30px 45px;max-width:1600px;margin:0 auto}.crumb{font-size:11px;color:var(--muted);margin-bottom:7px}.page-head{display:flex;justify-content:space-between;gap:20px;align-items:flex-start;margin-bottom:23px}.page-head h1{margin:0;color:var(--navy);font-size:25px;letter-spacing:-.5px}.page-head p{margin:5px 0 0;color:var(--muted)}.head-actions{display:flex;gap:9px;flex-wrap:wrap}.btn{border:1px solid var(--line);background:#fff;color:var(--text);padding:9px 13px;border-radius:8px;font-weight:650}.btn.primary{background:var(--green);border-color:var(--green);color:white}.btn.dark{background:var(--navy);border-color:var(--navy);color:#fff}.btn.small{padding:6px 9px;font-size:12px}.btn:hover{filter:brightness(.97)}.section-tag{display:inline-flex;align-items:center;gap:7px;background:#edf3fa;color:#405a78;border-radius:6px;padding:5px 9px;font-size:10px;font-weight:800;letter-spacing:.7px;text-transform:uppercase;margin-bottom:12px}.section-tag.tenant{background:#e7f5ef;color:#127452}.section-tag.platform{background:#fff4d9;color:#8a6414}.grid{display:grid;gap:16px}.stats{grid-template-columns:repeat(4,minmax(0,1fr));margin-bottom:18px}.stat,.panel,.card{background:var(--surface);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow)}.stat{padding:17px 18px}.stat-top{display:flex;justify-content:space-between;align-items:center;color:var(--muted);font-size:12px}.stat-icon{height:32px;width:32px;display:grid;place-items:center;border-radius:9px;background:var(--green2);color:var(--green);font-size:16px}.stat strong{display:block;font-size:25px;color:var(--navy);margin:9px 0 2px}.trend{font-size:11px;color:var(--green)}.content-grid{grid-template-columns:minmax(0,1.55fr) minmax(280px,1fr)}.panel{padding:18px;margin-bottom:16px}.panel-head{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:14px}.panel h3{margin:0;color:var(--navy);font-size:15px}.muted{color:var(--muted)}.chart{height:185px;display:flex;align-items:end;gap:14px;padding:18px 8px 24px;border-bottom:1px solid var(--line);background:repeating-linear-gradient(to bottom,transparent 0,transparent 43px,#f0f3f7 44px)}.bar-wrap{height:100%;flex:1;display:flex;align-items:end;justify-content:center;position:relative}.bar{width:min(34px,70%);background:linear-gradient(180deg,#36b78a,#14805f);border-radius:6px 6px 2px 2px}.bar-label{position:absolute;bottom:-22px;font-size:10px;color:var(--muted)}.activity{display:flex;gap:11px;padding:11px 0;border-bottom:1px solid #eff2f6}.activity:last-child{border:0}.dot{height:8px;width:8px;border-radius:50%;background:var(--green);margin-top:6px;flex-shrink:0}.activity b{display:block;font-size:12px}.activity small{color:var(--muted)}.table-wrap{overflow:auto}.toolbar{display:flex;gap:9px;align-items:center;justify-content:space-between;margin:12px 0 14px;flex-wrap:wrap}.search{border:1px solid var(--line);border-radius:8px;padding:9px 11px;min-width:220px;background:#fff}.filter{border:1px solid var(--line);border-radius:8px;padding:9px;background:#fff;color:var(--text)}table{width:100%;border-collapse:collapse;min-width:640px}th{text-align:left;color:#718096;font-size:10px;text-transform:uppercase;letter-spacing:.7px;background:#f8fafc;padding:11px 12px}td{padding:12px;border-top:1px solid #edf0f4;font-size:12px}td b{color:var(--navy)}.pill{display:inline-block;padding:4px 8px;border-radius:20px;font-size:10px;font-weight:750;background:#edf2f7;color:#5b6879}.pill.green{background:#e5f5ed;color:#14764f}.pill.amber{background:#fff4dc;color:#956c16}.pill.red{background:#fdeaea;color:#b44444}.pill.blue{background:#eaf1ff;color:#416ac0}.form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}.field label{display:block;font-size:11px;font-weight:700;color:#5f6d80;margin-bottom:6px}.field input,.field select,.field textarea{width:100%;border:1px solid var(--line);border-radius:8px;padding:10px;background:white;color:var(--text)}.field textarea{min-height:90px}.field.full{grid-column:1/-1}.form-actions{display:flex;justify-content:flex-end;gap:9px;margin-top:17px}.feature-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:11px}.feature{border:1px solid var(--line);border-radius:9px;padding:13px;display:flex;justify-content:space-between;gap:12px;align-items:center}.feature b{display:block;font-size:12px}.feature small{color:var(--muted);font-size:10px}.toggle{width:38px;height:21px;border-radius:20px;background:#cbd3dd;position:relative;flex-shrink:0}.toggle:after{content:"";height:15px;width:15px;position:absolute;top:3px;left:3px;background:white;border-radius:50%;transition:.2s}.toggle.on{background:var(--green)}.toggle.on:after{left:20px}.matrix td,.matrix th{text-align:center}.matrix td:first-child,.matrix th:first-child{text-align:left}.check{color:var(--green);font-weight:900}.cross{color:#b7c0cc}.notice{padding:12px 14px;border-radius:9px;background:#f0f6ff;color:#45658c;font-size:12px;margin:12px 0}.empty{padding:30px;text-align:center;color:var(--muted)}.footer-note{font-size:10px;color:var(--muted);margin-top:18px}.hidden{display:none!important}
+@media(max-width:1050px){.sidebar{width:215px}.stats{grid-template-columns:repeat(2,1fr)}.content-grid{grid-template-columns:1fr}}
+@media(max-width:720px){.topbar{padding:0 14px}.sidebar{width:58px;padding:15px 7px}.side-label,.nav-text,.side-foot{display:none}.nav-item{justify-content:center;padding:12px 5px}.main{padding:20px 13px}.page-head{display:block}.head-actions{margin-top:14px}.stats{gap:9px}.stat{padding:12px}.stat strong{font-size:21px}.feature-list,.form-grid{grid-template-columns:1fr}.brand span{display:none}}
+</style>
+</head>
+<body>
+<div class="app">
+<header class="topbar">
+  <div class="brand"><div class="logo">E</div><span>EduSphere</span></div>
+  <div class="top-actions">
+    <select class="switcher" id="viewSwitcher" aria-label="Switch workspace">
+      <option value="tenant">Tenant workspace</option>
+      <option value="platform">Platform administrator</option>
+    </select>
+    <button class="btn small" onclick="notify('You are all caught up.')">♧ <span class="nav-text">Notifications</span></button>
+    <div class="avatar">EA</div>
+  </div>
+</header>
+<div class="layout">
+<aside class="sidebar"><div id="sidebarNav"></div><div class="side-foot">EduSphere SaaS · UI prototype<br>v1.0 · Demo workspace</div></aside>
+<main class="main" id="mainContent"></main>
+</div>
+</div>
+<script>
+const tenantGroups=[
+ {label:"OVERVIEW",items:[["dashboard","▦","Dashboard"]]},
+ {label:"INSTITUTION SETUP",items:[["institution","⌂","Institution profile"],["academic-years","◷","Academic years & terms"],["structure","⌘","Academic structure"],["grading","▤","Grading configuration"]]},
+ {label:"PEOPLE",items:[["students","♙","Students"],["admissions","＋","Admissions"],["staff","♟","Staff & teachers"],["guardians","♧","Parents & guardians"]]},
+ {label:"ACADEMIC OPERATIONS",items:[["courses","▣","Courses & offerings"],["teacher-assignments","⇄","Teacher assignments"],["enrolments","☷","Student enrolments"],["timetable","▦","Timetable"],["attendance","◉","Attendance"]]},
+ {label:"TEACHING & EVALUATION",items:[["assignments","✎","Assignments"],["submissions","⇧","Submissions"],["assessments","▤","Assessments"],["examinations","▣","Examinations"],["marks","％","Marks entry"],["results","★","Results & publication"]]},
+ {label:"INSTITUTION SERVICES",items:[["finance","＄","Finance & fees"],["library","▤","Library"],["inventory","▧","Inventory"],["communication","✉","Communication"],["reports","▥","Reports"]]},
+ {label:"ADMINISTRATION",items:[["users","♙","Users"],["roles","♜","Roles & permissions"],["features","◈","Feature configuration"],["audit","◷","Audit trail"]]}
+];
+const platformGroups=[
+ {label:"PLATFORM OVERVIEW",items:[["dashboard","▦","Platform dashboard"]]},
+ {label:"TENANT OPERATIONS",items:[["institutions","⌂","Institutions / tenants"],["onboarding","＋","Tenant onboarding"],["tenant-health","◉","Tenant health"]]},
+ {label:"PLATFORM GOVERNANCE",items:[["module-catalogue","▣","Module catalogue"],["feature-policies","◈","Feature policies"],["permission-catalogue","♜","Permission catalogue"],["permission-policies","☷","Permission policies"]]},
+ {label:"IDENTITY & SECURITY",items:[["platform-users","♙","Platform users"],["platform-roles","♟","Platform roles"],["security","⬡","Security settings"]]},
+ {label:"OBSERVABILITY",items:[["platform-audit","◷","Audit logs"],["system-jobs","⚙","Background jobs"],["integrations","⇄","Integrations"]]},
+ {label:"SYSTEM",items:[["platform-settings","⚙","Platform settings"]]}
+];
+let currentView="tenant",currentPage="dashboard";
+const tenantName="Greenfield Academy";
+const data={
+ students:[["STU-2026-001","Amelia Nfor","Form 4","Science","Active"],["STU-2026-002","Daniel Tabi","Form 3","Arts","Active"],["STU-2026-003","Grace Manka","Lower Sixth","Science","Pending"]],
+ staff:[["TCH-001","Mr. Samuel Fomen","Mathematics","Teacher","Active"],["TCH-002","Mrs. Linda Etta","English","Teacher","Active"],["TCH-003","Dr. Peter Neba","Computer Science","Lecturer","Active"]],
+ courses:[["CRS-001","Mathematics","Core","Form 1–5","Active"],["CRS-002","Computer Science","Technical","Form 5–Upper 6","Active"],["CRS-003","English Language","Core","All levels","Active"]],
+ assignments:[["ASN-024","Algebra problem set","Mathematics · Form 4","20 Nov 2026","Published"],["ASN-023","Essay: Climate change","English · Form 3","18 Nov 2026","Pending approval"],["ASN-022","Database practical","ICT · Lower 6","22 Nov 2026","Draft"]],
+ results:[["RES-2026-T1","Term 1 results","All classes","Awaiting approval","Under review"],["RES-2026-MID","Mid-term results","Form 4","Approved","Approved"],["RES-2025-T3","Term 3 results","All classes","Published","Published"]]
+};
+const pageMeta={
+"dashboard":["Tenant dashboard","Your institution at a glance, with academic activity and operational indicators."],
+"institution":["Institution profile","Manage the identity, contact details and operating preferences of this institution."],
+"academic-years":["Academic years & terms","Define academic calendars and the active teaching period."],
+"structure":["Academic structure","Configure programmes, levels, departments, classes, streams and course groupings."],
+"grading":["Grading configuration","Set grading scales, grade boundaries, pass marks and GPA rules where applicable."],
+"students":["Student management","Register, update, verify and manage student records."],
+"admissions":["Admissions","Manage applications, admission decisions and conversion into student records."],
+"staff":["Staff & teachers","Maintain staff profiles, employment information and teaching qualifications."],
+"guardians":["Parents & guardians","Manage guardian profiles and student-to-guardian relationships."],
+"courses":["Courses & offerings","Create courses and configure offerings for one or more classes or streams."],
+"teacher-assignments":["Teacher assignments","Assign a primary teacher or lecturer to each course offering and manage approvals."],
+"enrolments":["Student course enrolments","Enrol eligible students into offerings through a separate controlled workflow."],
+"timetable":["Timetable","Plan class sessions, venues, teachers and timetable conflict checks."],
+"attendance":["Attendance","Capture and review student attendance by class, course or session."],
+"assignments":["Assignments","Create, approve and publish coursework for enrolled students."],
+"submissions":["Submissions & feedback","Review submitted work, grade it and return feedback or request corrections."],
+"assessments":["Assessments","Configure continuous assessment types, weights, schedules and scoring."],
+"examinations":["Examinations","Plan examination sessions, candidate lists, attendance and examination marks."],
+"marks":["Marks entry & validation","Enter marks, identify missing scores and validate totals before result processing."],
+"results":["Results & publication","Consolidate, review, approve, publish and correct academic results."],
+"finance":["Finance & fees","Manage fee structures, invoices, payments, balances and receipts."],
+"library":["Library","Manage catalogue, circulation, reservations and overdue items."],
+"inventory":["Inventory","Track assets, stock items, suppliers and stock movements."],
+"communication":["Communication centre","Manage announcements and institution communications across enabled channels."],
+"reports":["Reports & analytics","Generate academic, attendance, finance and operational reports."],
+"users":["User accounts","Invite users, activate accounts and manage account access."],
+"roles":["Roles & permissions","Create roles and assign granular permissions within platform policy."],
+"features":["Tenant feature configuration","Enable available modules and features according to platform policy."],
+"audit":["Institution audit trail","Review sensitive actions and changes performed within this institution."],
+"institutions":["Institutions / tenants","Create, review, suspend and manage EduSphere tenant institutions."],
+"onboarding":["Tenant onboarding","Provision a tenant, configure its domain, institution type and initial administrator."],
+"tenant-health":["Tenant health","Monitor tenant usage, configuration status and operational health."],
+"module-catalogue":["Module catalogue","Define the platform-wide module and feature registry."],
+"feature-policies":["Feature policies","Set DISABLED, AVAILABLE or FORCED_ON policies globally and per tenant."],
+"permission-catalogue":["Permission catalogue","Manage permission definitions, actions, modules and resource scopes."],
+"permission-policies":["Permission policies","Define the permission ceiling and delegation rules tenants cannot override."],
+"platform-users":["Platform users","Manage platform operators and their privileged access."],
+"platform-roles":["Platform roles","Configure platform-level roles and administrative permissions."],
+"security":["Security settings","Configure authentication, session, password and security controls."],
+"platform-audit":["Platform audit logs","Inspect cross-tenant administrative and security events."],
+"system-jobs":["Background jobs","Monitor queued jobs, retries, failures and processing status."],
+"integrations":["Integrations","Configure shared service providers and tenant integration controls."],
+"platform-settings":["Platform settings","Manage global defaults, environment controls and platform configuration."]
+};
+function navGroups(){return currentView==="tenant"?tenantGroups:platformGroups}
+function renderNav(){
+ const nav=document.getElementById("sidebarNav");nav.innerHTML="";
+ navGroups().forEach(g=>{let label=document.createElement("div");label.className="side-label";label.textContent=g.label;nav.appendChild(label);
+ g.items.forEach(([id,ico,name])=>{let b=document.createElement("button");b.className="nav-item"+(currentPage===id?" active":"");b.innerHTML=`<span class="nav-ico">${ico}</span><span class="nav-text">${name}</span>`;b.onclick=()=>go(id);nav.appendChild(b)})});
+}
+function go(id){currentPage=id;renderNav();renderPage();window.scrollTo(0,0)}
+function notify(msg){let n=document.getElementById("toast");if(!n){n=document.createElement("div");n.id="toast";n.style.cssText="position:fixed;right:22px;bottom:22px;background:#14243a;color:#fff;padding:12px 18px;border-radius:9px;z-index:20;box-shadow:0 8px 25px #0002";document.body.appendChild(n)}n.textContent=msg;n.style.display="block";clearTimeout(window.toastTimer);window.toastTimer=setTimeout(()=>n.style.display="none",2400)}
+function switchView(v){currentView=v;currentPage="dashboard";document.getElementById("viewSwitcher").value=v;renderNav();renderPage()}
+document.getElementById("viewSwitcher").addEventListener("change",e=>switchView(e.target.value));
+function head(title,desc){return `<div class="crumb">EduSphere / ${currentView==="tenant"?"Tenant workspace":"Platform administration"} / ${title}</div><div class="page-head"><div><div class="section-tag ${currentView}">${currentView==="tenant"?"TENANT VIEW · "+tenantName:"PLATFORM ADMIN VIEW · GLOBAL"}</div><h1>${title}</h1><p>${desc}</p></div><div class="head-actions"><button class="btn" onclick="notify('Help centre opened in prototype.')">? Help</button><button class="btn primary" onclick="primaryAction()">＋ ${actionLabel()}</button></div></div>`}
+function actionLabel(){const map={"dashboard":"Quick action","students":"Add student","staff":"Add staff member","courses":"Create course","assignments":"Create assignment","institutions":"Add institution","onboarding":"Start onboarding","users":"Invite user","results":"Create result batch","roles":"Create role"};return map[currentPage]||"Add new"}
+function primaryAction(){notify("Prototype action: "+actionLabel()+". Connect this screen to the corresponding workflow/API.")}
+function stat(label,value,trend,ico){return `<div class="stat"><div class="stat-top"><span>${label}</span><span class="stat-icon">${ico}</span></div><strong>${value}</strong><span class="trend">${trend}</span></div>`}
+function panel(title,body,action="View all"){return `<section class="panel"><div class="panel-head"><h3>${title}</h3><button class="btn small" onclick="notify('${action} view selected')">${action} →</button></div>${body}</section>`}
+function table(headers,rows){return `<div class="table-wrap"><table><thead><tr>${headers.map(h=>`<th>${h}</th>`).join("")}</tr></thead><tbody>${rows.map(r=>`<tr>${r.map((v,i)=>`<td>${i===0?`<b>${v}</b>`:statusCell(v)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`}
+function statusCell(v){let s=String(v),cls=/Active|Published|Approved|Paid|Completed|Enabled|Healthy/i.test(s)?"green":/Pending|Review|Draft|Awaiting|Processing/i.test(s)?"amber":/Suspended|Failed|Rejected|Overdue|Disabled/i.test(s)?"red":"blue";return /Active|Published|Approved|Paid|Completed|Enabled|Healthy|Pending|Review|Draft|Awaiting|Processing|Suspended|Failed|Rejected|Overdue|Disabled/i.test(s)?`<span class="pill ${cls}">${s}</span>`:s}
+function chart(){let vals=[46,64,58,82,70,94,76];return `<div class="chart">${vals.map((v,i)=>`<div class="bar-wrap"><div class="bar" style="height:${v}%"></div><span class="bar-label">${["Mon","Tue","Wed","Thu","Fri","Sat","Sun"][i]}</span></div>`).join("")}</div>`}
+function dashboard(){
+ if(currentView==="tenant")return `${head("Tenant dashboard","A live operational overview for your school. Review activity, academic progress and tasks requiring attention.")}<div class="grid stats">${stat("Total students","1,284","+8.2% this term","♙")}${stat("Teaching staff","86","4 new this month","♟")}${stat("Active course offerings","42","Across 18 classes","▣")}${stat("Fee collection","78.4%","+5.6% this month","＄")}</div><div class="grid content-grid"><div>${panel("Academic activity",chart(),"Open analytics")}${panel("Recent academic activity",activity([["New assignment published","Mathematics · Form 4 · 12 minutes ago"],["Student enrolment approved","STU-2026-118 · 1 hour ago"],["Marks submitted for review","Form 3 English · 2 hours ago"],["Term result batch created","Term 1 · Yesterday"]]),"Activity log")}</div><div>${panel("Tasks requiring attention",taskList([["Approve teacher assignment","3 awaiting approval","amber"],["Review assignment submissions","18 ungraded submissions","blue"],["Validate examination marks","Form 4 · 2 classes","amber"],["Approve term results","1 result batch","amber"]]),"View tasks")}${panel("Quick access",quickLinks([["students","Student register"],["courses","Course offerings"],["assignments","Assignments"],["results","Results & publication"],["reports","Institution reports"]]),"")}</div></div>`;
+ return `${head("Platform dashboard","Global overview of tenants, platform configuration, security and system operations.")}<div class="grid stats">${stat("Institutions","126","+12 this quarter","⌂")}${stat("Active tenants","119","94.4% operational","◉")}${stat("Enabled modules","14","Across platform catalogue","▣")}${stat("Open system alerts","3","Requires administrator review","⚠")}</div><div class="grid content-grid"><div>${panel("Tenant growth",chart(),"Tenant analytics")}${panel("Recent platform events",activity([["New tenant provisioned","Greenfield Academy · 10 minutes ago"],["Feature policy updated","Assessment module · 1 hour ago"],["Platform user invited","Operations team · 3 hours ago"],["Scheduled backup completed","All tenant databases · Today"]]),"Audit logs")}</div><div>${panel("System health",healthList(),"System monitoring")}${panel("Governance shortcuts",quickLinks([["institutions","Manage institutions"],["feature-policies","Feature policies"],["permission-policies","Permission policies"],["platform-audit","Platform audit logs"]]),"")}</div></div>`;
+}
+function activity(items){return items.map(x=>`<div class="activity"><span class="dot"></span><div><b>${x[0]}</b><small>${x[1]}</small></div></div>`).join("")}
+function taskList(items){return items.map(x=>`<div class="activity"><span class="dot" style="background:${x[2]==="amber"?"#e5b64b":"#477bd1"}"></span><div style="flex:1"><b>${x[0]}</b><small>${x[1]}</small></div><span class="pill ${x[2]}">Action</span></div>`).join("")}
+function healthList(){return [["API availability","99.98%","green"],["Database cluster","Operational","green"],["Background workers","2 delayed queues","amber"],["Storage usage","62% used","blue"]].map(x=>`<div class="activity"><span class="dot" style="background:${x[2]==="green"?"#15966b":x[2]==="amber"?"#e5b64b":"#477bd1"}"></span><div style="flex:1"><b>${x[0]}</b><small>${x[1]}</small></div></div>`).join("")}
+function quickLinks(items){return items.map(x=>`<div class="activity" style="justify-content:space-between"><b>${x[1]}</b><button class="btn small" onclick="go('${x[0]}')">Open →</button></div>`).join("")}
+function listingPage(){
+ let rows=data[currentPage]||[];
+ let headers=currentPage==="students"?["Student ID","Full name","Class / level","Programme","Status"]:currentPage==="staff"?["Staff ID","Name","Department / subject","Position","Status"]:currentPage==="courses"?["Course code","Course name","Category","Applicable levels","Status"]:currentPage==="assignments"?["Assignment ID","Title","Course offering","Due date","Status"]:["Batch ID","Result batch","Scope","Approval state","Status"];
+ return `${head(pageMeta[currentPage][0],pageMeta[currentPage][1])}<section class="panel"><div class="toolbar"><input class="search" placeholder="Search ${pageMeta[currentPage][0].toLowerCase()}..." oninput="filterTable(this)"><div><select class="filter"><option>All statuses</option><option>Active</option><option>Pending</option><option>Archived</option></select> <button class="btn">Export</button></div></div><div id="dataTable">${table(headers,rows)}</div><div class="footer-note">Showing ${rows.length} sample records · Demo data for interface evaluation only.</div></section>`;
+}
+function filterTable(input){let q=input.value.toLowerCase();document.querySelectorAll("#dataTable tbody tr").forEach(tr=>tr.style.display=tr.innerText.toLowerCase().includes(q)?"":"none")}
+function fields(items){return `<div class="form-grid">${items.map((x,i)=>`<div class="field ${x[2]||""}"><label>${x[0]}</label>${x[1]==="textarea"?`<textarea placeholder="${x[3]||""}"></textarea>`:x[1]==="select"?`<select><option>Select ${x[0].toLowerCase()}</option>${(x[3]||[]).map(o=>`<option>${o}</option>`).join("")}</select>`:`<input type="${x[1]||"text"}" placeholder="${x[3]||"Enter "+x[0].toLowerCase()}">`}</div>`).join("")}</div>`}
+function configForm(title,desc,items){return `${head(title,desc)}<section class="panel"><div class="panel-head"><h3>Configuration details</h3><span class="pill blue">Editable settings</span></div>${fields(items)}<div class="form-actions"><button class="btn" onclick="notify('Changes discarded')">Cancel</button><button class="btn primary" onclick="notify('Configuration saved in prototype')">Save changes</button></div></section>`}
+function featuresPage(platform){
+ const items=platform?[
+ ["Student Management","Student profiles, admissions and guardian links","FORCED_ON"],["Academic Management","Courses, offerings, enrolment and academic records","FORCED_ON"],["Assessment & Examinations","Assessment setup, exam management and marks","AVAILABLE"],["Finance","Invoices, fees, payments and receipts","AVAILABLE"],["Library","Catalogue and circulation management","AVAILABLE"],["Inventory","Stock and asset management","DISABLED"],["Communication","Email, SMS and WhatsApp notifications","AVAILABLE"],["Reporting & Analytics","Institution and platform reporting","FORCED_ON"],["Human Resources","Staff employment and payroll workflows","DISABLED"],["Transport","Routes, vehicles and student transport","DISABLED"]
+ ]:[
+ ["Student Management","Student profiles, admissions and guardian links","ON"],["Academic Management","Courses, offerings, enrolment and academic records","ON"],["Assessment & Examinations","Assessment setup, exam management and marks","ON"],["Finance","Invoices, fees, payments and receipts","ON"],["Library","Catalogue and circulation management","ON"],["Inventory","Stock and asset management","OFF"],["Communication","Email, SMS and WhatsApp notifications","ON"],["Reporting & Analytics","Institution and platform reporting","ON"],["Human Resources","Staff employment and payroll workflows","OFF"],["Transport","Routes, vehicles and student transport","OFF"]
+ ];
+ return `${head(pageMeta[currentPage][0],pageMeta[currentPage][1])}<div class="notice">${platform?"Global policy rules: DISABLED blocks all tenants · AVAILABLE lets eligible tenants choose · FORCED_ON cannot be disabled by tenants.":"Tenant switches only apply when platform policy is AVAILABLE. Platform DISABLED and FORCED_ON policies cannot be overridden here."}</div><section class="panel"><div class="panel-head"><h3>${platform?"Global module and feature policies":"Available institution modules"}</h3><span class="pill blue">${items.length} modules</span></div><div class="feature-list">${items.map(x=>`<div class="feature"><div><b>${x[0]}</b><small>${x[1]}</small><div style="margin-top:6px"><span class="pill ${x[2]==="FORCED_ON"?"green":x[2]==="DISABLED"||x[2]==="OFF"?"red":"blue"}">${x[2]}</span></div></div>${platform?`<select class="filter" onchange="notify('Policy updated in prototype')"><option ${x[2]==="DISABLED"?"selected":""}>DISABLED</option><option ${x[2]==="AVAILABLE"?"selected":""}>AVAILABLE</option><option ${x[2]==="FORCED_ON"?"selected":""}>FORCED_ON</option></select>`:`<div class="toggle ${x[2]==="ON"?"on":""}" onclick="this.classList.toggle('on');notify('Feature preference changed')"></div>`}</div>`).join("")}</div><div class="form-actions"><button class="btn primary" onclick="notify('Feature configuration saved')">Save configuration</button></div></section>`;
+}
+function rolesPage(platform){
+ let permissions=["Read","Create","Update","Delete","Approve","Publish","Export"];
+ let modules=["Students","Courses","Teacher assignments","Enrolments","Assignments","Assessments","Examinations","Results","Finance"];
+ return `${head(pageMeta[currentPage][0],pageMeta[currentPage][1])}<div class="notice">Access is denied by default. Module visibility is separate from action permissions. Tenant roles can only receive permissions allowed by platform policy. Resource scopes further restrict which records a user can access.</div><section class="panel"><div class="toolbar"><div><b>Role:</b> <select class="filter"><option>Teacher</option><option>Institution Administrator</option><option>Principal</option><option>Bursar</option><option>Student</option><option>Custom role</option></select> <b style="margin-left:12px">Scope:</b> <select class="filter"><option>ASSIGNED</option><option>TENANT</option><option>CLASS</option><option>COURSE</option><option>SELF</option></select></div><button class="btn primary" onclick="notify('Role saved')">Save role</button></div><div class="table-wrap"><table class="matrix"><thead><tr><th>Module / permission</th>${permissions.map(p=>`<th>${p}</th>`).join("")}</tr></thead><tbody>${modules.map((m,i)=>`<tr><td><b>${m}</b></td>${permissions.map((p,j)=>`<td><input type="checkbox" ${((i+j)%4===0||j===0&&i<6)?"checked":""} ${platform?"":" "}></td>`).join("")}</tr>`).join("")}</tbody></table></div><div class="footer-note">Example matrix for prototype purposes. Platform policy restrictions should be displayed as locked permissions in the production interface.</div></section><section class="panel"><h3>Role assignment and overrides</h3>${fields([["Role name","text"],["Description","text"],["Resource scope","select","","TENANT;FACULTY;DEPARTMENT;CLASS;COURSE;SELF;LINKED;ASSIGNED".split(";")],["User-level override","select","","No override;ALLOW;DENY".split(";")]])}<div class="form-actions"><button class="btn primary" onclick="notify('Role details saved')">Save</button></div></section>`;
+}
+function policyPage(){
+ let rows=[["students.read","Students","READ","Tenant","Allowed"],["students.delete","Students","DELETE","Tenant","Restricted"],["academic.assignments.publish","Assignments","PUBLISH","Tenant","Allowed"],["finance.transactions.delete","Finance","DELETE","Tenant","Restricted"],["results.approve","Results","APPROVE","Tenant","Allowed"]];
+ return `${head(pageMeta[currentPage][0],pageMeta[currentPage][1])}<section class="panel"><div class="toolbar"><input class="search" placeholder="Search permission key..."><button class="btn primary" onclick="notify('New policy editor opened')">＋ Add policy</button></div>${table(["Permission key","Module","Action","Applies to","Tenant delegation"],rows)}<div class="notice">A tenant administrator cannot grant a permission that exceeds the platform-defined ceiling. Restricted actions remain locked even if a tenant role attempts to enable them.</div></section>`;
+}
+function onboarding(){return configForm("Tenant onboarding","Provision a new institution and establish its initial tenant configuration.",[["Institution legal name","text"],["Display name","text"],["Institution type","select","","Primary;Secondary;Technical;Higher Education".split(";")],["Tenant subdomain","text"],["Country","select","","Cameroon;Other".split(";")],["Primary administrator email","email"],["Initial academic year","text"],["Enabled modules","select","","Standard package;Academic only;Custom selection".split(";")],["Onboarding notes","textarea","full"]])}
+function genericConfig(){
+ const common={
+ "institution":[["Institution name","text"],["Institution type","select","","Primary;Secondary;Technical;Higher Education".split(";")],["Registration number","text"],["Email address","email"],["Phone number","text"],["Country","select","","Cameroon;Other".split(";")],["Address","text","full"],["Institution motto","text"]],
+ "academic-years":[["Academic year name","text"],["Start date","date"],["End date","date"],["Term structure","select","","3 terms;2 semesters;4 quarters;Custom".split(";")],["Current term","select","","Term 1;Term 2;Term 3;Semester 1;Semester 2".split(";")]],
+ "structure":[["Programme / department","text"],["Academic level","select","","Primary;Secondary;Technical;Higher Education".split(";")],["Class / level name","text"],["Stream / section","text"],["Academic year","select","","2026/2027;2025/2026".split(";")],["Capacity","number"]],
+ "grading":[["Grading scheme name","text"],["Maximum score","number"],["Pass mark","number"],["GPA enabled","select","","No;Yes".split(";")],["GPA scale","select","","4.0;5.0;10.0;Institution-defined".split(";")]],
+ "admissions":[["Applicant full name","text"],["Date of birth","date"],["Applying level","text"],["Previous school","text"],["Guardian contact","text"],["Application status","select","","Received;Under review;Accepted;Rejected".split(";")]],
+ "guardians":[["Guardian full name","text"],["Relationship","select","","Mother;Father;Guardian;Other".split(";")],["Phone","text"],["Email","email"],["Linked student ID","text"]],
+ "teacher-assignments":[["Course offering","select","","Mathematics · Form 4;English · Form 3;Computer Science · Lower 6".split(";")],["Primary teacher / lecturer","select","","Mr. Samuel Fomen;Mrs. Linda Etta;Dr. Peter Neba".split(";")],["Additional classes / streams","text"],["Approval required","select","","Use institution setting;Yes;No".split(";")],["Effective date","date"]],
+ "enrolments":[["Student","text"],["Academic year","select","","2026/2027;2025/2026".split(";")],["Course offering","text"],["Class / stream","text"],["Enrolment status","select","","Pending;Approved;Withdrawn".split(";")]],
+ "timetable":[["Class / stream","text"],["Course offering","text"],["Teacher","text"],["Day","select","","Monday;Tuesday;Wednesday;Thursday;Friday;Saturday".split(";")],["Start time","time"],["End time","time"],["Venue","text"]],
+ "attendance":[["Class / course","text"],["Session date","date"],["Session","select","","Morning;Afternoon;Evening".split(";")],["Attendance status","select","","Present;Absent;Late;Excused".split(";")]],
+ "assessments":[["Assessment name","text"],["Assessment type","select","","Assignment;Quiz;Class test;Practical;Project;Mid-term;Final exam".split(";")],["Course offering","text"],["Maximum mark","number"],["Weight (%)","number"],["Assessment date","date"]],
+ "examinations":[["Examination name","text"],["Examination type","select","","Mid-term;End of term;Final;Resit".split(";")],["Academic period","text"],["Start date","date"],["End date","date"],["Venue / room","text"]],
+ "marks":[["Assessment / examination","text"],["Course offering","text"],["Student ID","text"],["Score","number"],["Maximum score","number"],["Mark status","select","","Scored;Absent;Missing;Exempt".split(";")]],
+ "finance":[["Fee item","text"],["Academic year","text"],["Amount (XAF)","number"],["Due date","date"],["Student / class","text"],["Payment status","select","","Unpaid;Partially paid;Paid;Waived".split(";")]],
+ "library":[["Book title","text"],["ISBN / accession number","text"],["Author","text"],["Copies available","number"],["Shelf / category","text"]],
+ "inventory":[["Item name","text"],["Asset / stock code","text"],["Category","text"],["Quantity","number"],["Location","text"],["Condition","select","","New;Good;Needs repair;Retired".split(";")]],
+ "communication":[["Message title","text"],["Audience","select","","All institution;Teachers;Students;Parents;Selected class".split(";")],["Channel","select","","In-app;Email;SMS;WhatsApp".split(";")],["Message","textarea","full"]],
+ "users":[["Full name","text"],["Email address","email"],["Role","select","","Institution Administrator;Principal;Teacher;Bursar;Student;Parent".split(";")],["Linked staff/student ID","text"],["Account status","select","","Invited;Active;Suspended".split(";")]],
+ "platform-users":[["Full name","text"],["Email address","email"],["Platform role","select","","Platform Administrator;Support;Operations;Auditor".split(";")],["MFA required","select","","Yes;No".split(";")]],
+ "platform-roles":[["Role name","text"],["Description","textarea","full"],["Privilege level","select","","Full platform;Tenant operations;Read-only audit".split(";")]],
+ "security":[["Access token lifetime (minutes)","number"],["Refresh token lifetime (days)","number"],["Password minimum length","number"],["Require MFA","select","","Required;Optional".split(";")],["Session idle timeout (minutes)","number"]],
+ "platform-settings":[["Platform display name","text"],["Default timezone","text"],["Default currency","text"],["Default language","text"],["Support email","email"]],
+ "integrations":[["Provider name","text"],["Service type","select","","Email;SMS;WhatsApp;Payment;Storage".split(";")],["Environment","select","","Sandbox;Production".split(";")],["Status","select","","Enabled;Disabled".split(";")]]
+ };
+ let items=common[currentPage]||[["Name","text"],["Description","textarea","full"],["Status","select","","Active;Inactive;Pending".split(";")]];
+ return configForm(pageMeta[currentPage][0],pageMeta[currentPage][1],items);
+}
+function genericList(){
+ const rowsBy={
+ "submissions":[["SUB-101","Amelia Nfor","Algebra problem set","Submitted","Awaiting grading"],["SUB-102","Daniel Tabi","Essay: Climate change","Submitted late","Under review"],["SUB-103","Grace Manka","Database practical","Resubmitted","Graded"]],
+ "platform-audit":[["AUD-9912","Feature policy changed","Platform Admin","15 Nov 2026 14:12","Success"],["AUD-9911","Tenant created","Platform Admin","15 Nov 2026 13:40","Success"],["AUD-9910","Permission denied","Tenant user","15 Nov 2026 12:25","Warning"]],
+ "audit":[["AUD-441","Student record updated","Registrar","15 Nov 2026 14:12","Success"],["AUD-440","Result approval requested","Principal","15 Nov 2026 13:40","Success"],["AUD-439","Permission denied","Teacher","15 Nov 2026 12:25","Warning"]],
+ "institutions":[["TEN-001","Greenfield Academy","Secondary","Douala, Cameroon","Active"],["TEN-002","Bright Future Technical","Technical","Buea, Cameroon","Active"],["TEN-003","Horizon University","Higher Education","Yaoundé, Cameroon","Pending"]],
+ "tenant-health":[["TEN-001","Greenfield Academy","99.9%","All services operational","Healthy"],["TEN-002","Bright Future Technical","98.7%","Storage nearing threshold","Warning"],["TEN-003","Horizon University","—","Provisioning incomplete","Pending"]],
+ "module-catalogue":[["MOD-001","Student Management","Core","12 features","Enabled"],["MOD-002","Academic Management","Core","18 features","Enabled"],["MOD-003","Transport","Optional","6 features","Enabled"]],
+ "permission-catalogue":[["academic.assignments.read","Academic","READ","ASSIGNED","Active"],["academic.assignments.publish","Academic","PUBLISH","COURSE","Active"],["finance.transactions.delete","Finance","DELETE","TENANT","Active"]],
+ "system-jobs":[["JOB-1021","Generate result reports","Queued","3 minutes ago","Processing"],["JOB-1020","Send email notifications","Failed","8 minutes ago","Failed"],["JOB-1019","Daily database backup","Completed","1 hour ago","Completed"]]
+ };
+ let rows=rowsBy[currentPage]||[["REC-001","Sample record","System","Today","Active"],["REC-002","Sample record","System","Today","Pending"]];
+ let headers=currentPage==="institutions"?["Tenant ID","Institution","Type","Location","Status"]:currentPage==="tenant-health"?["Tenant ID","Institution","Availability","Health detail","Status"]:currentPage==="module-catalogue"?["Module ID","Module","Category","Features","Status"]:currentPage==="permission-catalogue"?["Permission key","Module","Action","Default scope","Status"]:["Reference","Event / item","Actor / state","Date / details","Status"];
+ return `${head(pageMeta[currentPage][0],pageMeta[currentPage][1])}<section class="panel"><div class="toolbar"><input class="search" placeholder="Search records..." oninput="filterTable(this)"><div><select class="filter"><option>All statuses</option><option>Active</option><option>Pending</option><option>Failed</option></select><button class="btn">Export CSV</button></div></div><div id="dataTable">${table(headers,rows)}</div><div class="footer-note">Demo records shown for layout review. Production screens should use paginated API-backed data.</div></section>`;
+}
+function renderPage(){
+ const meta=pageMeta[currentPage]||["Dashboard",""];
+ let html;
+ if(currentPage==="dashboard")html=dashboard();
+ else if(currentPage==="features"||currentPage==="feature-policies")html=featuresPage(currentView==="platform");
+ else if(currentPage==="roles"||currentPage==="permission-policies")html=rolesPage(currentView==="platform");
+ else if(currentPage==="permission-catalogue"||currentPage==="module-catalogue")html=policyPage();
+ else if(currentPage==="onboarding")html=onboarding();
+ else if(["students","staff","courses","assignments","results"].includes(currentPage))html=listingPage();
+ else if(["submissions","audit","platform-audit","institutions","tenant-health","system-jobs"].includes(currentPage))html=genericList();
+ else html=genericConfig();
+ document.getElementById("mainContent").innerHTML=html;
+}
+renderNav();renderPage();
+</script>
+</body>
+</html>

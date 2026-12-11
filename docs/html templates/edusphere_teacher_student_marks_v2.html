@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>EduSphere · Teacher Mark Registration</title>
+<style>
+:root{--navy:#142b4a;--blue:#2563eb;--blue2:#eaf1ff;--ink:#182230;--muted:#718096;--line:#e6ebf2;--bg:#f5f7fb;--green:#16865b;--amber:#b7791f;--red:#c24141}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);font:14px/1.45 Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--ink)}
+.app{display:flex;min-height:100vh}.sidebar{width:248px;background:#102642;color:#d8e2ef;padding:22px 16px;display:flex;flex-direction:column;flex-shrink:0}
+.brand{display:flex;align-items:center;gap:10px;padding:2px 9px 27px}.logo{width:34px;height:34px;border-radius:10px;background:#2f70e8;color:white;display:grid;place-items:center;font-weight:800;font-size:18px}.brand strong{font-size:17px;color:white;letter-spacing:-.3px}.brand small{display:block;color:#8fa4bd;font-size:10px;letter-spacing:1.3px;text-transform:uppercase}
+.school{margin:0 4px 24px;padding:12px;border:1px solid #29415f;border-radius:11px;background:#183452}.school small{color:#9bb0c8;display:block;font-size:11px}.school b{display:block;color:white;margin-top:3px;font-size:13px}
+.navlabel{font-size:10px;letter-spacing:1.4px;color:#7f96b1;padding:0 11px;margin:14px 0 8px}.nav a{display:flex;gap:12px;align-items:center;text-decoration:none;color:#b8c7d9;padding:10px 12px;border-radius:8px;margin:3px 0;font-size:13px}.nav a.active{background:#244c7a;color:white;font-weight:650}.nav .ico{width:18px;text-align:center;font-size:15px}.sidebar-bottom{margin-top:auto;border-top:1px solid #29415f;padding:16px 8px 0;display:flex;align-items:center;gap:10px}.avatar{width:34px;height:34px;border-radius:50%;background:#dbeafe;color:#1d4ed8;display:grid;place-items:center;font-weight:700}.sidebar-bottom b{display:block;color:white;font-size:12px}.sidebar-bottom small{color:#91a5bc;font-size:11px}
+.main{flex:1;min-width:0}.topbar{height:66px;background:white;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;padding:0 32px}.crumb{color:var(--muted);font-size:12px}.crumb b{color:#26364b}.topright{display:flex;align-items:center;gap:18px;color:#68778b;font-size:12px}.topright .avatar{width:30px;height:30px}
+.content{max-width:1440px;margin:auto;padding:28px 32px 44px}.heading{display:flex;justify-content:space-between;align-items:flex-start;gap:18px;margin-bottom:22px}.eyebrow{font-size:11px;color:var(--blue);font-weight:750;letter-spacing:1.1px;text-transform:uppercase}.heading h1{margin:5px 0 5px;font-size:26px;letter-spacing:-.8px;color:#15263d}.heading p{margin:0;color:var(--muted);font-size:13px}.actions{display:flex;gap:9px;flex-wrap:wrap}.btn{border:1px solid #d7dfeb;background:white;color:#34445a;padding:9px 13px;border-radius:8px;font-weight:650;font-size:12px;cursor:pointer}.btn.primary{background:var(--blue);border-color:var(--blue);color:white}.btn:disabled{opacity:.5;cursor:not-allowed}
+.notice{display:flex;align-items:center;gap:11px;background:#eef5ff;border:1px solid #d7e6ff;padding:12px 14px;border-radius:10px;color:#355477;margin-bottom:18px;font-size:12px}.notice strong{color:#1d4778}.notice .spacer{flex:1}.notice button{border:0;background:none;color:#416a9a;cursor:pointer;font-weight:700}
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:13px;margin-bottom:18px}.stat{background:white;border:1px solid var(--line);border-radius:11px;padding:15px 17px}.stat .label{font-size:11px;color:var(--muted)}.stat .value{font-size:23px;font-weight:750;letter-spacing:-.6px;margin-top:5px}.stat .sub{font-size:10px;color:#8a97a8;margin-top:2px}.stat .value.green{color:var(--green)}.stat .value.orange{color:var(--amber)}
+.panel{background:white;border:1px solid var(--line);border-radius:12px;overflow:hidden}.panel-head{padding:17px 19px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center;gap:12px}.panel-head h2{font-size:15px;margin:0;color:#1d2c40}.panel-head p{font-size:11px;color:var(--muted);margin:3px 0 0}.status{font-size:10px;font-weight:750;padding:5px 9px;border-radius:20px;background:#fff6e6;color:#9a6414}
+.filters{padding:15px 19px;display:grid;grid-template-columns:1.2fr 1fr 1fr 1fr auto;gap:10px;border-bottom:1px solid var(--line);align-items:end}.field label{display:block;font-size:10px;color:#6e7d90;font-weight:700;margin-bottom:5px}.field select,.field input{width:100%;height:36px;border:1px solid #dce3ec;border-radius:7px;padding:0 10px;background:white;color:#25364b;font:12px inherit;outline:none}.field select:focus,.field input:focus,.mark:focus{border-color:#79a5f8;box-shadow:0 0 0 3px #eaf1ff}
+.table-wrap{overflow:auto}table{width:100%;border-collapse:collapse;min-width:850px}th{background:#f9fafc;color:#718096;text-align:left;font-size:10px;text-transform:uppercase;letter-spacing:.5px;padding:11px 12px;border-bottom:1px solid var(--line);white-space:nowrap}td{padding:10px 12px;border-bottom:1px solid #edf0f4;font-size:12px;vertical-align:middle}tbody tr:hover{background:#fbfdff}.student{display:flex;align-items:center;gap:9px}.student .avatar{width:29px;height:29px;font-size:10px;background:#edf2ff;color:#4666a5}.student b{display:block;font-size:12px;color:#24354a}.student small{display:block;font-size:10px;color:#8995a5}.mark{width:58px;height:32px;border:1px solid #dce3ec;border-radius:6px;padding:0 7px;text-align:center;font:12px inherit;color:#26384e;outline:none}.mark.invalid{border-color:#e59b9b;background:#fff8f8}.outof{color:#98a3b2;font-size:10px;margin-left:3px}.total{font-weight:750}.grade{display:inline-block;padding:4px 7px;border-radius:6px;background:#eef8f2;color:#24734c;font-weight:750;font-size:10px}.grade.pending{background:#f2f4f7;color:#758195}.rowstate{color:#718096;font-size:10px}.rowstate.saved{color:var(--green)}.table-foot{padding:13px 18px;display:flex;justify-content:space-between;align-items:center;color:#7b8796;font-size:11px}.legend{display:flex;gap:13px;align-items:center}.legend span{display:flex;align-items:center;gap:5px}.dot{width:7px;height:7px;border-radius:50%;background:#16a36a}.dot.gray{background:#aab4c2}
+.bottom{display:flex;justify-content:space-between;align-items:center;gap:15px;margin-top:16px}.bottom p{font-size:11px;color:#7c8999;margin:0}.bottom-actions{display:flex;gap:9px}
+.view-tabs{display:flex;gap:6px;background:#eef2f8;padding:4px;border-radius:9px;width:max-content;margin:0 0 16px}
+.view-tabs button{border:0;background:transparent;padding:8px 14px;border-radius:7px;color:#627188;font-size:12px;font-weight:700;cursor:pointer}
+.view-tabs button.active{background:white;color:#2059b8;box-shadow:0 1px 4px #1b35501a}
+.action-cell{white-space:nowrap}.edit-btn{border:1px solid #cddcf4;background:#f4f8ff;color:#245bb1;border-radius:6px;padding:6px 9px;font-size:10px;font-weight:750;cursor:pointer}
+.edit-btn.save{background:#2563eb;color:white;border-color:#2563eb}.edit-btn.cancel{background:white;color:#66758a;border-color:#dce3ec;margin-left:4px}
+.mark:disabled{background:#f4f6f9;color:#66758a;border-color:#e5e9ef;cursor:not-allowed}
+.lock-note{display:flex;align-items:center;gap:7px;font-size:10px;color:#9a6414;background:#fff8e9;border:1px solid #f3e3bd;padding:7px 9px;border-radius:7px}
+.student-view{display:none}.student-card{background:white;border:1px solid var(--line);border-radius:12px;overflow:hidden}.student-banner{padding:22px;background:linear-gradient(115deg,#163b66,#2869b8);color:white;display:flex;justify-content:space-between;gap:14px;align-items:center}.student-banner h2{margin:4px 0;font-size:20px}.student-banner p{margin:0;color:#d6e6fa;font-size:11px}.student-banner .avatar{width:48px;height:48px;background:#e8f1ff;color:#1c4f91;font-size:15px}
+.student-meta{display:grid;grid-template-columns:repeat(4,1fr);gap:0;border-bottom:1px solid var(--line)}.student-meta div{padding:14px 17px;border-right:1px solid var(--line)}.student-meta small{display:block;color:#8390a0;font-size:10px}.student-meta b{display:block;margin-top:4px;font-size:12px;color:#27394f}
+.result-summary{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;padding:18px}.result-box{background:#f7f9fc;border:1px solid #edf0f4;border-radius:9px;padding:13px}.result-box small{display:block;color:#7d8999;font-size:10px}.result-box strong{display:block;font-size:22px;margin-top:4px;color:#1e3552}.result-table{padding:0 18px 18px}.result-table h3{font-size:13px;margin:3px 0 11px}.result-table table{min-width:0}.result-table th,.result-table td{padding:11px 12px}.student-foot{padding:13px 18px;background:#f9fafc;border-top:1px solid var(--line);color:#7b8796;font-size:10px}
+.lock-toggle{display:flex;align-items:center;gap:7px;color:#65758a;font-size:11px}.lock-toggle input{accent-color:#2563eb}
+.toast{position:fixed;right:24px;bottom:24px;background:#173653;color:white;padding:12px 16px;border-radius:9px;box-shadow:0 8px 30px #10264230;font-size:12px;opacity:0;transform:translateY(8px);transition:.2s;pointer-events:none}.toast.show{opacity:1;transform:translateY(0)}
+@media(max-width:1050px){.sidebar{width:205px}.content{padding:24px 20px}.filters{grid-template-columns:repeat(2,minmax(0,1fr))}.stats{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:700px){.sidebar{display:none}.topbar{padding:0 16px}.content{padding:20px 13px}.heading{display:block}.actions{margin-top:15px}.stats{gap:8px}.stat{padding:12px}.stat .value{font-size:20px}.filters{grid-template-columns:1fr 1fr}.panel-head{align-items:flex-start}.bottom{align-items:flex-start;flex-direction:column}.bottom-actions{width:100%}.bottom-actions .btn{flex:1}}
+</style>
+</head>
+<body>
+<div class="app">
+<aside class="sidebar">
+  <div class="brand"><div class="logo">E</div><div><strong>EduSphere</strong><small>School management</small></div></div>
+  <div class="school"><small>ACTIVE INSTITUTION</small><b>Bright Future College</b></div>
+  <div class="navlabel">WORKSPACE</div>
+  <nav class="nav">
+    <a href="#"><span class="ico">▦</span>Dashboard</a>
+    <a href="#"><span class="ico">♙</span>Students</a>
+    <a href="#"><span class="ico">▤</span>Academics</a>
+    <a class="active" href="#"><span class="ico">✎</span>Mark registration</a>
+    <a href="#"><span class="ico">▥</span>Results & reports</a>
+    <a href="#"><span class="ico">▧</span>Attendance</a>
+  </nav>
+  <div class="navlabel">MY ACCOUNT</div>
+  <nav class="nav"><a href="#"><span class="ico">⚙</span>Settings</a><a href="#"><span class="ico">?</span>Help & support</a></nav>
+  <div class="sidebar-bottom"><div class="avatar">JM</div><div><b>Jane M. Atem</b><small>Teacher · Mathematics</small></div></div>
+</aside>
+<main class="main">
+  <header class="topbar"><div class="crumb">Academics&nbsp; / &nbsp;<b>Mark registration</b></div><div class="topright"><span>Academic year: <b>2026/2027</b></span><span>◷</span><div class="avatar">JM</div></div></header>
+  <div class="content">
+    <div class="heading"><div><div class="eyebrow">Teacher workspace</div><h1>Student mark registration</h1><p>Enter, review and submit assessment marks for your assigned class and course offering.</p></div><div class="actions"><button class="btn" onclick="exportCSV()">↓ Export template</button><button class="btn" onclick="showToast('Help guide opened (demo).')">? Help guide</button></div></div>
+    <div class="notice"><span>ⓘ</span><div><strong>Mark entry is open.</strong> Ensure all marks are accurate before submitting. Submitted marks may require approval to amend.</div><span class="spacer"></span><button onclick="this.parentElement.remove()">Dismiss</button></div>
+    <div class="view-tabs">
+      <button id="teacherTab" class="active" onclick="switchView('teacher')">✎ Teacher mark entry</button>
+      <button id="studentTab" onclick="switchView('student')">♙ Student marks view</button>
+    </div>
+    <div id="teacherView">
+    <section class="stats">
+      <div class="stat"><div class="label">Students on class list</div><div class="value">32</div><div class="sub">Form 4 · Science</div></div>
+      <div class="stat"><div class="label">Students with complete marks</div><div class="value green" id="completeCount">24</div><div class="sub">All assessment components entered</div></div>
+      <div class="stat"><div class="label">Marks requiring attention</div><div class="value orange" id="attentionCount">2</div><div class="sub">Missing or invalid entries</div></div>
+      <div class="stat"><div class="label">Registration status</div><div class="value" style="font-size:17px;margin-top:10px">Draft</div><div class="sub">Not yet submitted for approval</div></div>
+    </section>
+    <section class="panel">
+      <div class="panel-head"><div><h2>Mathematics · Form 4 Science</h2><p>Course offering: MAT-F4-SCI · Teacher: Jane M. Atem</p></div><div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><label class="lock-toggle"><input id="examLock" type="checkbox" onchange="toggleExamLock(this.checked)"> Lock examination marks</label><span class="status" id="draftStatus">● Draft in progress</span></div></div>
+      <div class="filters">
+        <div class="field"><label>CLASS / STREAM</label><select><option>Form 4 · Science</option><option>Form 4 · Arts</option></select></div>
+        <div class="field"><label>ASSESSMENT PERIOD</label><select><option>First Term · 2026/2027</option><option>Second Term · 2026/2027</option><option>Third Term · 2026/2027</option></select></div>
+        <div class="field"><label>COURSE OFFERING</label><select><option>Mathematics</option><option>Physics</option><option>Chemistry</option></select></div>
+        <div class="field"><label>SEARCH STUDENT</label><input id="search" placeholder="Name or student ID…" oninput="filterRows()"></div>
+        <button class="btn" onclick="clearMarks()">Clear filters</button>
+      </div>
+      <div class="table-wrap">
+        <table id="marksTable">
+          <thead><tr><th style="width:28%">Student</th><th>CA 1 <span class="outof">/20</span></th><th>CA 2 <span class="outof">/20</span></th><th>CA 3 <span class="outof">/20</span></th><th>Exam <span class="outof">/40</span></th><th>Total <span class="outof">/100</span></th><th>Grade</th><th>Entry</th><th>Action</th></tr></thead>
+          <tbody id="tbody"></tbody>
+        </table>
+      </div>
+      <div class="table-foot"><div class="legend"><span><i class="dot"></i> Complete</span><span><i class="dot gray"></i> Incomplete</span></div><span id="shown">Showing 8 of 32 students · Page 1 of 4</span></div>
+    </section>
+    <div class="bottom"><p>Last saved: <b id="lastSaved">Not saved yet in this session</b> · Changes are held locally in this demo.</p><div class="bottom-actions"><button class="btn" onclick="saveDraft()">Save draft</button><button class="btn" onclick="validateMarks()">Validate marks</button><button class="btn primary" onclick="submitMarks()">Submit for approval →</button></div></div>
+  </div>
+  </div>
+  <section class="student-view" id="studentView">
+    <div class="heading"><div><div class="eyebrow">Student portal</div><h1>My academic record</h1><p>View your registered assessment marks and current result summary.</p></div><div class="actions"><button class="btn" onclick="window.print()">Print record</button></div></div>
+    <div class="field" style="max-width:340px;margin-bottom:14px"><label>VIEW STUDENT RECORD (DEMO)</label><select id="studentPicker" onchange="renderStudentView()"></select></div>
+    <div class="student-card" id="studentRecord"></div>
+  </section>
+</main>
+</div>
+<div class="toast" id="toast"></div>
+<script>
+const students=[
+ {id:'BF/2026/041',name:'Abena M. Neba',className:'Form 4 · Science',marks:[16,18,15,32],editing:false},
+ {id:'BF/2026/042',name:'Achu Kingsley',className:'Form 4 · Science',marks:[14,16,17,29],editing:false},
+ {id:'BF/2026/043',name:'Afi T. Ngwa',className:'Form 4 · Science',marks:[18,19,17,35],editing:false},
+ {id:'BF/2026/044',name:'Akwen Brian',className:'Form 4 · Science',marks:[12,15,14,26],editing:false},
+ {id:'BF/2026/045',name:'Ambe Carine',className:'Form 4 · Science',marks:[17,18,19,36],editing:false},
+ {id:'BF/2026/046',name:'Asongle Daniel',className:'Form 4 · Science',marks:[13,14,'',28],editing:false},
+ {id:'BF/2026/047',name:'Bate Florence',className:'Form 4 · Science',marks:[19,18,20,38],editing:false},
+ {id:'BF/2026/048',name:'Bih Lucas',className:'Form 4 · Science',marks:[15,16,14,30],editing:false}
+];
+let examLocked=false;
+const initials=n=>n.split(' ').map(x=>x[0]).slice(0,2).join('');
+function grade(v){if(v>=80)return'A';if(v>=70)return'B';if(v>=60)return'C';if(v>=50)return'D';if(v>=40)return'E';return'F'}
+function isValid(s){return s.marks.every((v,i)=>v!==''&&v!==null&&Number(v)>=0&&Number(v)<=(i===3?40:20))}
+function total(s){return s.marks.every(v=>v!==''&&v!==null)?s.marks.reduce((a,b)=>a+Number(b),0):null}
+function render(){
+ const q=document.getElementById('search').value.toLowerCase();
+ const list=students.filter(s=>(s.name+' '+s.id).toLowerCase().includes(q));
+ document.getElementById('tbody').innerHTML=list.map(s=>{
+  const t=total(s), valid=isValid(s);
+  return `<tr data-id="${s.id}">
+   <td><div class="student"><div class="avatar">${initials(s.name)}</div><div><b>${s.name}</b><small>${s.id}</small></div></div></td>
+   ${s.marks.map((v,i)=>{const disabled=!s.editing||(i===3&&examLocked);return `<td><input class="mark" aria-label="${['CA1','CA2','CA3','Exam'][i]} for ${s.name}" type="number" min="0" max="${i===3?40:20}" value="${v}" placeholder="—" ${disabled?'disabled':''} onchange="updateMark('${s.id}',${i},this.value)" oninput="updateMark('${s.id}',${i},this.value)"></td>`}).join('')}
+   <td class="total">${t===null?'—':t.toFixed(1)}</td>
+   <td>${t===null?'<span class="grade pending">Pending</span>':`<span class="grade">${grade(t)}</span>`}</td>
+   <td><span class="rowstate ${valid?'saved':''}">${valid?'● Complete':'○ Incomplete'}</span></td>
+   <td class="action-cell">${s.editing?`<button class="edit-btn save" onclick="saveRow('${s.id}')">Save</button><button class="edit-btn cancel" onclick="cancelRow('${s.id}')">Cancel</button>`:`<button class="edit-btn" onclick="editRow('${s.id}')">✎ Edit</button>`}</td>
+  </tr>`;
+ }).join('');
+ document.getElementById('shown').textContent=`Showing ${list.length} students · Demo class list`;
+}
+function updateMark(id,i,v){let s=students.find(x=>x.id===id);if(!s||!s.editing||(i===3&&examLocked))return;s.marks[i]=v===''?'':Number(v);renderStats();renderStudentView()}
+function editRow(id){let s=students.find(x=>x.id===id);s.original=[...s.marks];s.editing=true;render()}
+function saveRow(id){let s=students.find(x=>x.id===id);let bad=s.marks.some((v,i)=>v!==''&&(Number(v)<0||Number(v)>(i===3?40:20)));if(bad){showToast('A mark is outside its permitted range.');return}s.editing=false;delete s.original;render();renderStats();renderStudentView();showToast('Student marks updated in this demo.')}
+function cancelRow(id){let s=students.find(x=>x.id===id);s.marks=[...s.original];s.editing=false;delete s.original;render();renderStats();renderStudentView()}
+function toggleExamLock(locked){examLocked=locked;students.forEach(s=>s.editing=false);document.getElementById('draftStatus').textContent=locked?'🔒 Examination locked':'● Draft in progress';render();showToast(locked?'Examination marks are now read-only.':'Examination lock removed.')}
+function renderStats(){let complete=students.filter(isValid).length;document.getElementById('completeCount').textContent=complete;document.getElementById('attentionCount').textContent=students.length-complete}
+function filterRows(){render()}
+function showToast(msg){let t=document.getElementById('toast');t.textContent=msg;t.classList.add('show');clearTimeout(window.toastTimer);window.toastTimer=setTimeout(()=>t.classList.remove('show'),2600)}
+function validateMarks(){let invalid=students.reduce((n,s)=>n+s.marks.filter((v,i)=>v===''||v===null||Number(v)<0||Number(v)>(i===3?40:20)).length,0);if(invalid)showToast(`${invalid} mark field(s) are missing or outside the allowed range.`);else showToast('Validation passed. All entered marks are within range.')}
+function saveDraft(){document.getElementById('lastSaved').textContent=new Date().toLocaleTimeString();showToast('Draft saved locally for this demo.')}
+function submitMarks(){let incomplete=students.filter(s=>!isValid(s));if(incomplete.length){showToast(`Cannot submit: ${incomplete.length} student record(s) need attention.`);return}if(confirm('Submit these marks for approval? You may need approval to make changes afterwards.'))showToast('Demo: marks submitted for approval.')}
+function clearMarks(){document.getElementById('search').value='';render();showToast('Search filter cleared.')}
+function exportCSV(){let rows=[['Student ID','Student name','CA1 /20','CA2 /20','CA3 /20','Exam /40'],...students.map(s=>[s.id,s.name,...s.marks])];let csv=rows.map(r=>r.map(v=>'"'+String(v).replaceAll('"','""')+'"').join(',')).join('\n');let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download='edusphere-mark-entry-template.csv';a.click();URL.revokeObjectURL(a.href)}
+function switchView(which){const teacher=which==='teacher';document.getElementById('teacherView').style.display=teacher?'block':'none';document.getElementById('studentView').style.display=teacher?'none':'block';document.getElementById('teacherTab').classList.toggle('active',teacher);document.getElementById('studentTab').classList.toggle('active',!teacher);if(!teacher)renderStudentView()}
+function renderStudentView(){const picker=document.getElementById('studentPicker');if(!picker.options.length)picker.innerHTML=students.map(s=>`<option value="${s.id}">${s.name} · ${s.id}</option>`).join('');const s=students.find(x=>x.id===picker.value)||students[0];const t=total(s);const rows=[['Continuous Assessment 1',s.marks[0],20],['Continuous Assessment 2',s.marks[1],20],['Continuous Assessment 3',s.marks[2],20],['End-of-term Examination',s.marks[3],40]];document.getElementById('studentRecord').innerHTML=`
+ <div class="student-banner"><div><div style="font-size:10px;letter-spacing:1.1px;text-transform:uppercase;color:#b9d3f2">Bright Future College</div><h2>Academic performance record</h2><p>First Term · Academic Year 2026/2027</p></div><div class="avatar">${initials(s.name)}</div></div>
+ <div class="student-meta"><div><small>Student name</small><b>${s.name}</b></div><div><small>Student ID</small><b>${s.id}</b></div><div><small>Class / stream</small><b>${s.className}</b></div><div><small>Course</small><b>Mathematics</b></div></div>
+ <div class="result-summary"><div class="result-box"><small>Total score</small><strong>${t===null?'Pending':t+'/100'}</strong></div><div class="result-box"><small>Grade</small><strong>${t===null?'—':grade(t)}</strong></div><div class="result-box"><small>Result status</small><strong style="font-size:15px">${t===null?'Incomplete':'Recorded'}</strong></div></div>
+ <div class="result-table"><h3>Assessment breakdown</h3><table><thead><tr><th>Assessment</th><th>Score obtained</th><th>Maximum score</th><th>Status</th></tr></thead><tbody>${rows.map(([label,v,max])=>`<tr><td>${label}</td><td><b>${v===''?'Pending':v}</b></td><td>${max}</td><td>${v===''?'<span class="grade pending">Pending</span>':'<span class="rowstate saved">Recorded</span>'}</td></tr>`).join('')}</tbody></table></div>
+ <div class="student-foot">This is a student-facing preview. Official results become available according to the institution's publication and approval settings. Contact your teacher or academic office if you believe an entry is incorrect.</div>`}
+function init(){document.getElementById('studentPicker').innerHTML=students.map(s=>`<option value="${s.id}">${s.name} · ${s.id}</option>`).join('');render();renderStats();renderStudentView()}
+init();
+</script>
+</body></html>

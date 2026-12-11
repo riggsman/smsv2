@@ -1,0 +1,46 @@
+[backend]
+name = "@cbs/backend"
+version = "1.0.0"
+description = "Cameroon Bilingual School Management System - FastAPI Backend"
+stack = "FastAPI + SQLAlchemy + PostgreSQL + Alembic + Redis + Celery"
+entry = "uvicorn app.main:app --host 0.0.0.0 --port 8000"
+health = "GET /health"
+docs = "GET /api/docs"
+openapi = "GET /api/openapi.json"
+migrations = "alembic"
+orm = "SQLAlchemy (async)"
+
+[frontend]
+name = "@cbs/frontend"
+version = "1.0.0"
+description = "Cameroon Bilingual School Management System - Next.js Frontend"
+stack = "Next.js 15 + TypeScript + Tailwind + shadcn/ui + TanStack Query + Zustand"
+entry = "next dev --port 3000"
+health = "GET /api/health"
+
+[database]
+engine = "PostgreSQL 15"
+orm = "SQLAlchemy 2.0 (async)"
+migrations = "Alembic"
+tenant_isolation = "school_id on every table + middleware"
+
+[cache_queue]
+cache = "Redis 7"
+queue = "Celery + Redis"
+
+[auth]
+mechanism = "JWT (access 24h + refresh 7d)"
+password_hashing = "bcrypt"
+roles = "SUPER_ADMIN, SCHOOL_ADMIN, PRINCIPAL, BURSAR, TEACHER, STUDENT, PARENT"
+tenant_scope = "school_id from JWT"
+
+[external]
+payments = "MTN MoMo, Orange Money"
+sms = "SMS Gateway (MTN/Orange)"
+pdf = "reportlab / pdfmake"
+storage = "S3-compatible (MinIO dev, S3 prod)"
+
+[directories]
+backend = "backend/"
+frontend = "frontend/"
+docs = "docs/"
