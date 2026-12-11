@@ -98,7 +98,7 @@ export default function UniversityEnrollments() {
         _jsxs(Card, { children: [
             _jsx(CardHeader, { children: _jsx(CardTitle, { children: "Period" }) }),
             _jsxs(CardContent, { className: "grid gap-4 md:grid-cols-2", children: [
-                _jsxs("div", { children: [_jsx(Label, { children: "Academic year" }), _jsx(Input, { value: year, onChange: (event) => setYear(event.target.value) })] }),
+                _jsxs("div", { children: [_jsx(Label, { children: "Academic year" }), _jsx(Input, { value: year, readOnly: true })] }),
                 _jsxs("div", { children: [
                     _jsx(Label, { children: "Semester" }),
                     _jsxs("select", { className: "mt-1 w-full rounded-md border px-3 py-2", value: term, onChange: (event) => setTerm(Number(event.target.value)), children: [

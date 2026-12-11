@@ -4,8 +4,7 @@ import { api } from "@/lib/api/client";
 import { isUniversityInstitution } from "@/lib/academic/period";
 import { useAuthStore } from "@/lib/store/auth";
 import styles from "./proprietor.module.css";
-import { listYears } from "./analytics";
-import { readInstitutionAcademicYear, yearsWithConfigured } from "@/lib/academic/current-year";
+import { readInstitutionAcademicYears } from "@/lib/academic/current-year";
 import { EMPTY_WORKSPACE, } from "./types";
 const Context = createContext(null);
 async function loadList(path, label, warnings, truncated) {
@@ -33,19 +32,21 @@ function FilterBar() {
     const periodOptions = university
         ? [["1", "First semester"], ["2", "Second semester"]]
         : [["1", "First term"], ["2", "Second term"], ["3", "Third term"]];
-    const yearLabel = filters.year === "all" ? "All years" : filters.year;
+    const yearLabel = filters.year && filters.year !== "all" ? filters.year : "—";
     const termLabel = filters.term === "all"
         ? (university ? "All semesters" : "All terms")
         : periodOptions.find(([value]) => value === filters.term)?.[1] || filters.term;
-    return (_jsxs("div", { className: `${styles.filters} ${styles.noPrint}`, children: [_jsxs("div", { className: styles.filterGroup, children: [_jsxs("label", { className: styles.field, children: [_jsx("span", { children: "Academic year" }), _jsxs("select", { className: styles.select, value: filters.year, onChange: (event) => setFilters({ ...filters, year: event.target.value }), children: [_jsx("option", { value: "all", children: "All years" }), years.map((year) => (_jsx("option", { value: year, children: year }, year)))] })] }), _jsxs("label", { className: styles.field, children: [_jsx("span", { children: university ? "Academic semester" : "Academic term" }), _jsxs("select", { className: styles.select, value: filters.term, onChange: (event) => setFilters({ ...filters, term: event.target.value }), children: [_jsx("option", { value: "all", children: university ? "All semesters" : "All terms" }), periodOptions.map(([value, label]) => (_jsx("option", { value: value, children: label }, value)))] })] }), _jsxs("div", { className: styles.field, children: [_jsx("span", { children: "Scope" }), _jsx("div", { className: styles.scope, children: "Whole school" })] })] }), _jsxs("div", { className: styles.filterSummary, children: ["Selected: ", _jsx("b", { children: yearLabel }), " \u00B7 ", termLabel, " \u00B7 Whole school. ", university ? "Semester" : "Term", " applies to academic results."] })] }));
+    return (_jsxs("div", { className: `${styles.filters} ${styles.noPrint}`, children: [_jsxs("div", { className: styles.filterGroup, children: [_jsxs("label", { className: styles.field, children: [_jsx("span", { children: "Academic year" }), _jsxs("select", { className: styles.select, value: filters.year, onChange: (event) => setFilters({ ...filters, year: event.target.value }), children: years.length
+    ? years.map((year) => (_jsx("option", { value: year, children: year }, year)))
+    : _jsx("option", { value: "", children: "No academic year" }) })] }), _jsxs("label", { className: styles.field, children: [_jsx("span", { children: university ? "Academic semester" : "Academic term" }), _jsxs("select", { className: styles.select, value: filters.term, onChange: (event) => setFilters({ ...filters, term: event.target.value }), children: [_jsx("option", { value: "all", children: university ? "All semesters" : "All terms" }), periodOptions.map(([value, label]) => (_jsx("option", { value: value, children: label }, value)))] })] }), _jsxs("div", { className: styles.field, children: [_jsx("span", { children: "Scope" }), _jsx("div", { className: styles.scope, children: "Whole school" })] })] }), _jsxs("div", { className: styles.filterSummary, children: ["Selected: ", _jsx("b", { children: yearLabel }), " \u00B7 ", termLabel, " \u00B7 Whole school. ", university ? "Semester" : "Term", " applies to academic results."] })] }));
 }
 export function ProprietorProvider({ children }) {
     const user = useAuthStore((state) => state.user);
     const [hydrated, setHydrated] = useState(false);
     const [loading, setLoading] = useState(true);
     const [data, setData] = useState(EMPTY_WORKSPACE);
-    const [filters, setFilters] = useState({ year: "all", term: "all" });
-    const [configuredYear, setConfiguredYear] = useState("");
+    const [filters, setFilters] = useState({ year: "", term: "all" });
+    const [years, setYears] = useState([]);
     useEffect(() => {
         setHydrated(useAuthStore.persist.hasHydrated());
         return useAuthStore.persist.onFinishHydration(() => setHydrated(true));
@@ -113,10 +114,10 @@ export function ProprietorProvider({ children }) {
                 warnings,
                 truncated,
             };
-            const configured = await readInstitutionAcademicYear();
-            setConfiguredYear(configured);
+            const catalog = await readInstitutionAcademicYears();
+            setYears(catalog.years);
             setData(next);
-            setFilters({ year: configured || listYears(next)[0] || "all", term: "all" });
+            setFilters({ year: catalog.academic_year || catalog.years[0] || "", term: "all" });
             setLoading(false);
         };
         void run();
@@ -124,7 +125,6 @@ export function ProprietorProvider({ children }) {
             active = false;
         };
     }, [hydrated, user?.role]);
-    const years = useMemo(() => yearsWithConfigured(listYears(data), configuredYear), [data, configuredYear]);
     const value = useMemo(() => ({ data, filters, setFilters, years, userName: user?.name || "Proprietor" }), [data, filters, years, user?.name]);
     if (!hydrated) {
         return _jsx("div", { className: styles.empty, children: "Loading school intelligence\u2026" });

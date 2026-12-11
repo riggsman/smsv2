@@ -5,8 +5,7 @@ import { isUniversityInstitution } from "@/lib/academic/period";
 import { useAuthStore } from "@/lib/store/auth";
 import { isPortalRole, portalDefinition } from "@/lib/access/role-portals";
 import styles from "@/components/proprietor/proprietor.module.css";
-import { listYears } from "@/components/proprietor/analytics";
-import { readInstitutionAcademicYear, yearsWithConfigured } from "@/lib/academic/current-year";
+import { readInstitutionAcademicYears } from "@/lib/academic/current-year";
 import { EMPTY_WORKSPACE, } from "@/components/proprietor/types";
 const Context = createContext(null);
 const EMPTY = { ...EMPTY_WORKSPACE, attendance: [], timetable: [] };
@@ -57,7 +56,9 @@ function FilterBar() {
     const periodOptions = university
         ? [["1", "First semester"], ["2", "Second semester"]]
         : [["1", "First term"], ["2", "Second term"], ["3", "Third term"]];
-    return (_jsxs("div", { className: `${styles.filters} ${styles.noPrint}`, children: [_jsxs("div", { className: styles.filterGroup, children: [_jsxs("label", { className: styles.field, children: [_jsx("span", { children: "Academic year" }), _jsxs("select", { className: styles.select, value: filters.year, onChange: (event) => setFilters({ ...filters, year: event.target.value }), children: [_jsx("option", { value: "all", children: "All years" }), years.map((year) => (_jsx("option", { value: year, children: year }, year)))] })] }), _jsxs("label", { className: styles.field, children: [_jsx("span", { children: university ? "Academic semester" : "Academic term" }), _jsxs("select", { className: styles.select, value: filters.term, onChange: (event) => setFilters({ ...filters, term: event.target.value }), children: [_jsx("option", { value: "all", children: university ? "All semesters" : "All terms" }), periodOptions.map(([value, label]) => (_jsx("option", { value: value, children: label }, value)))] })] })] }), _jsxs("div", { className: styles.filterSummary, children: [university ? "Semester" : "Term", " filter applies to academic results. Other totals follow the selected year."] })] }));
+    return (_jsxs("div", { className: `${styles.filters} ${styles.noPrint}`, children: [_jsxs("div", { className: styles.filterGroup, children: [_jsxs("label", { className: styles.field, children: [_jsx("span", { children: "Academic year" }), _jsxs("select", { className: styles.select, value: filters.year, onChange: (event) => setFilters({ ...filters, year: event.target.value }), children: years.length
+    ? years.map((year) => (_jsx("option", { value: year, children: year }, year)))
+    : _jsx("option", { value: "", children: "No academic year" }) })] }), _jsxs("label", { className: styles.field, children: [_jsx("span", { children: university ? "Academic semester" : "Academic term" }), _jsxs("select", { className: styles.select, value: filters.term, onChange: (event) => setFilters({ ...filters, term: event.target.value }), children: [_jsx("option", { value: "all", children: university ? "All semesters" : "All terms" }), periodOptions.map(([value, label]) => (_jsx("option", { value: value, children: label }, value)))] })] })] }), _jsxs("div", { className: styles.filterSummary, children: [university ? "Semester" : "Term", " filter applies to academic results. Other totals follow the selected year."] })] }));
 }
 export function PortalProvider({ children }) {
     const user = useAuthStore((state) => state.user);
@@ -65,8 +66,8 @@ export function PortalProvider({ children }) {
     const [hydrated, setHydrated] = useState(false);
     const [loading, setLoading] = useState(true);
     const [data, setData] = useState(EMPTY);
-    const [filters, setFilters] = useState({ year: "all", term: "all" });
-    const [configuredYear, setConfiguredYear] = useState("");
+    const [filters, setFilters] = useState({ year: "", term: "all" });
+    const [years, setYears] = useState([]);
     useEffect(() => {
         setHydrated(useAuthStore.persist.hasHydrated());
         return useAuthStore.persist.onFinishHydration(() => setHydrated(true));
@@ -116,10 +117,10 @@ export function PortalProvider({ children }) {
                 warnings,
                 truncated,
             };
-            const configured = await readInstitutionAcademicYear();
-            setConfiguredYear(configured);
+            const catalog = await readInstitutionAcademicYears();
+            setYears(catalog.years);
             setData(next);
-            setFilters({ year: configured || listYears(next)[0] || "all", term: "all" });
+            setFilters({ year: catalog.academic_year || catalog.years[0] || "", term: "all" });
             setLoading(false);
         };
         void run();
@@ -127,7 +128,6 @@ export function PortalProvider({ children }) {
             active = false;
         };
     }, [hydrated, role]);
-    const years = useMemo(() => yearsWithConfigured(listYears(data), configuredYear), [data, configuredYear]);
     const value = useMemo(() => (role ? { role, data, filters, setFilters, years, userName: user?.name || portalDefinition(role).short } : null), [role, data, filters, years, user?.name]);
     if (!hydrated) {
         return _jsx("div", { className: styles.empty, children: "Loading your portal\u2026" });

@@ -8,6 +8,7 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { TimetableBoard } from "@/components/timetable/views";
 
 const DAYS = ["", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
 
@@ -22,6 +23,7 @@ export default function TimetableSchedulePage() {
     const [streams, setStreams] = useState([]);
     const [subjects, setSubjects] = useState([]);
     const [slots, setSlots] = useState([]);
+    const [layout, setLayout] = useState("calendar");
     const [notices, setNotices] = useState([]);
     const [error, setError] = useState(null);
     const [busy, setBusy] = useState(false);
@@ -32,6 +34,7 @@ export default function TimetableSchedulePage() {
         class_id: "",
         stream_id: "",
         subject_id: "",
+        teacher_id: "",
         phone: "",
         contract_number: "",
     });
@@ -79,15 +82,26 @@ export default function TimetableSchedulePage() {
         event.preventDefault();
         setBusy(true);
         setError(null);
+        if (!year.trim()) {
+            setError("Set the academic year before allocating a lesson.");
+            setBusy(false);
+            return;
+        }
+        if (!form.teacher_id && !form.phone.trim() && !form.contract_number.trim()) {
+            setError("Choose a teacher, or enter a phone number or contract number.");
+            setBusy(false);
+            return;
+        }
         try {
             await api.post("/timetable/slots", {
                 academic_year: year.trim(),
                 day: Number(form.day),
-                start_time: form.start_time,
-                end_time: form.end_time,
+                start_time: form.start_time.slice(0, 5),
+                end_time: form.end_time.slice(0, 5),
                 class_id: Number(form.class_id),
                 stream_id: Number(form.stream_id),
                 subject_id: Number(form.subject_id),
+                teacher_id: form.teacher_id ? Number(form.teacher_id) : null,
                 phone: form.phone.trim() || null,
                 contract_number: form.contract_number.trim() || null,
             });
@@ -112,9 +126,9 @@ export default function TimetableSchedulePage() {
         _jsxs(Card, { children: [
             _jsx(CardHeader, { children: _jsx(CardTitle, { children: "Filters" }) }),
             _jsxs(CardContent, { className: "grid gap-4 md:grid-cols-3", children: [
-                _jsxs("div", { children: [_jsx(Label, { children: "Academic year" }), _jsx(Input, { value: year, onChange: (event) => setYear(event.target.value) })] }),
+                _jsxs("div", { children: [_jsx(Label, { children: "Academic year" }), _jsx(Input, { value: year, readOnly: true })] }),
                 _jsxs("div", { children: [
-                    _jsx(Label, { children: "Teacher" }),
+                    _jsx(Label, { children: "Teacher schedule" }),
                     _jsxs("select", { className: "mt-1 w-full rounded-md border px-3 py-2", value: teacherId, onChange: (event) => setTeacherId(event.target.value), children: [
                         _jsx("option", { value: "", children: "All teachers" }),
                         teachers.map((teacher) => _jsx("option", { value: teacher.id, children: teacher.name || `Teacher ${teacher.id}` }, teacher.id)),
@@ -131,26 +145,17 @@ export default function TimetableSchedulePage() {
                 _jsxs("div", { children: [_jsx(Label, { children: "Class" }), _jsx("select", { className: "mt-1 w-full rounded-md border px-3 py-2", value: form.class_id, onChange: (event) => setField("class_id", event.target.value), required: true, children: [_jsx("option", { value: "", children: "Select" }), classes.map((item) => _jsx("option", { value: item.id, children: item.name }, item.id))] })] }),
                 _jsxs("div", { children: [_jsx(Label, { children: "Stream" }), _jsx("select", { className: "mt-1 w-full rounded-md border px-3 py-2", value: form.stream_id, onChange: (event) => setField("stream_id", event.target.value), required: true, children: [_jsx("option", { value: "", children: "Select" }), streams.map((item) => _jsx("option", { value: item.id, children: item.name }, item.id))] })] }),
                 _jsxs("div", { children: [_jsx(Label, { children: "Subject" }), _jsx("select", { className: "mt-1 w-full rounded-md border px-3 py-2", value: form.subject_id, onChange: (event) => setField("subject_id", event.target.value), required: true, children: [_jsx("option", { value: "", children: "Select" }), subjects.map((item) => _jsx("option", { value: item.id, children: item.name }, item.id))] })] }),
-                _jsxs("div", { children: [_jsx(Label, { children: "Teacher phone" }), _jsx(Input, { value: form.phone, onChange: (event) => setField("phone", event.target.value), placeholder: "Optional if contract is set" })] }),
-                _jsxs("div", { children: [_jsx(Label, { children: "Contract number" }), _jsx(Input, { value: form.contract_number, onChange: (event) => setField("contract_number", event.target.value), placeholder: "Optional if phone is set" })] }),
+                _jsxs("div", { children: [_jsx(Label, { children: "Teacher" }), _jsx("select", { className: "mt-1 w-full rounded-md border px-3 py-2", value: form.teacher_id, onChange: (event) => setField("teacher_id", event.target.value), children: [_jsx("option", { value: "", children: "Select a teacher" }), teachers.map((teacher) => _jsx("option", { value: teacher.id, children: teacher.name || `Teacher ${teacher.id}` }, teacher.id))] })] }),
+                _jsxs("div", { children: [_jsx(Label, { children: "Teacher phone" }), _jsx(Input, { value: form.phone, onChange: (event) => setField("phone", event.target.value), placeholder: "Optional when a teacher is selected" })] }),
+                _jsxs("div", { children: [_jsx(Label, { children: "Contract number" }), _jsx(Input, { value: form.contract_number, onChange: (event) => setField("contract_number", event.target.value), placeholder: "Optional when a teacher is selected" })] }),
                 _jsx("div", { className: "md:col-span-3", children: _jsx(Button, { type: "submit", disabled: busy, children: busy ? "Saving…" : "Allocate slot" }) }),
             ] }) }),
         ] }) : null,
         _jsxs(Card, { children: [
-            _jsx(CardHeader, { children: _jsx(CardTitle, { children: "Lessons" }) }),
-            _jsx(CardContent, { className: "overflow-x-auto", children: _jsxs("table", { className: "w-full text-sm", children: [
-                _jsx("thead", { children: _jsxs("tr", { className: "border-b text-left", children: ["Day", "Time", "Class", "Subject", "Teacher", "Tag"].map((heading) => _jsx("th", { className: "pb-2", children: heading }, heading)) }) }),
-                _jsx("tbody", { children: slots.length === 0
-                    ? _jsx("tr", { children: _jsx("td", { colSpan: 6, className: "py-4 text-gray-500", children: "No slots for this view." }) })
-                    : slots.map((slot) => _jsxs("tr", { className: "border-b", children: [
-                        _jsx("td", { className: "py-2", children: DAYS[slot.day] || slot.day }),
-                        _jsx("td", { className: "py-2", children: `${slot.start}–${slot.end}` }),
-                        _jsx("td", { className: "py-2", children: `${slot.class_name} ${slot.stream_name}` }),
-                        _jsx("td", { className: "py-2", children: slot.subject_name }),
-                        _jsx("td", { className: "py-2", children: slot.teacher_name }),
-                        _jsx("td", { className: "py-2", children: slot.swapped ? _jsx("span", { className: "rounded bg-amber-100 px-2 py-1 text-xs font-medium text-amber-800", children: "Swap" }) : "—" }),
-                    ] }, slot.id)) }),
-            ] }) }),
+            _jsx(CardHeader, { children: _jsx(CardTitle, { children: teacherId
+                ? (teachers.find((teacher) => String(teacher.id) === String(teacherId))?.name || "Teacher schedule")
+                : "All teachers" }) }),
+            _jsx(CardContent, { children: _jsx(TimetableBoard, { slots, view: layout, onViewChange: setLayout, showTeacher: !teacherId }) }),
         ] }),
         _jsxs(Card, { children: [
             _jsx(CardHeader, { children: _jsx(CardTitle, { children: "In-app notices" }) }),

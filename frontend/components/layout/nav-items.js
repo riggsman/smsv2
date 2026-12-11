@@ -135,14 +135,9 @@ export function getNavItems(userType, role, availableFeatures, navigation, insti
             if (item.key === "teacher-marks")
                 return role === "TEACHER";
             if (item.key === "principal-approvals")
-                return role === "PRINCIPAL" || role === "SCHOOL_ADMIN";
+                return role === "PRINCIPAL" || role === "SCHOOL_ADMIN" || role === "INSTITUTION_ADMIN";
             return !restricted.has(item.key) || canManageInstitution;
         });
-        if (role === "SCHOOL_ADMIN" || role === "INSTITUTION_ADMIN") {
-            items = items.map((item) => item.key === "timetable"
-                ? { ...item, href: "/timetable/schedule", label: "Timetable schedule" }
-                : item);
-        }
     }
     if (availableFeatures) {
         const enabled = new Set(availableFeatures);
@@ -194,6 +189,11 @@ export function getNavItems(userType, role, availableFeatures, navigation, insti
             resolved.sort((a, b) => a.order - b.order || a.label.localeCompare(b.label));
             items = resolved.map(({ order: _order, ...item }) => item);
         }
+    }
+    if (userType !== "PLATFORM" && (role === "SCHOOL_ADMIN" || role === "INSTITUTION_ADMIN")) {
+        items = items.map((item) => item.key === "timetable"
+            ? { ...item, href: "/timetable/schedule", label: "Timetable schedule" }
+            : item);
     }
     return items;
 }

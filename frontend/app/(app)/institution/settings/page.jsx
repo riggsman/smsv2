@@ -3,6 +3,7 @@ import { tx } from "@/lib/i18n/translate";
 import { useEffect, useState } from "react";
 import { Bell, CalendarDays, ClipboardList, RotateCcw, SlidersHorizontal } from "lucide-react";
 import { api } from "@/lib/api/client";
+import { readInstitutionAcademicYears } from "@/lib/academic/current-year";
 import { isUniversityInstitution } from "@/lib/academic/period";
 import { useAuthStore } from "@/lib/store/auth";
 import { Badge } from "@/components/ui/badge";
@@ -42,11 +43,6 @@ function formFromCalendar(calendar) {
         return emptyCalendarForm();
     return Object.fromEntries(DATE_FIELDS.map((field) => [field, calendar[field] ?? ""]));
 }
-function defaultAcademicYear() {
-    const now = new Date();
-    const start = now.getMonth() >= 7 ? now.getFullYear() : now.getFullYear() - 1;
-    return `${start}-${start + 1}`;
-}
 function savedAcademicYear(settings) {
     for (const key of ["academic_year", "current_academic_year"]) {
         const value = (settings[key] ?? "").trim();
@@ -55,11 +51,31 @@ function savedAcademicYear(settings) {
     }
     return "";
 }
+function yearText(value) {
+    const text = String(value ?? "").trim();
+    return /^\d{4}-\d{4}$/.test(text) ? text : "";
+}
+function compactYear(value) {
+    const text = String(value ?? "").trim();
+    if (!/^\d{4}$/.test(text))
+        return "";
+    const start = Number(text.slice(0, 2));
+    const end = Number(text.slice(2));
+    if (end !== (start + 1) % 100)
+        return "";
+    const startYear = 2000 + start;
+    return `${startYear}-${startYear + 1}`;
+}
+function academicYearFromPair(key, value) {
+    return yearText(value) || yearText(key) || compactYear(key);
+}
 export default function InstitutionSettingsPage() {
     const { user } = useAuthStore();
     const isFrench = user?.language !== "EN";
     const [rows, setRows] = useState([]);
     const [academicYear, setAcademicYear] = useState("");
+    const [availableYears, setAvailableYears] = useState([]);
+    const [markingYear, setMarkingYear] = useState("");
     const [audit, setAudit] = useState([]);
     const [newKey, setNewKey] = useState("");
     const [newValue, setNewValue] = useState("");
@@ -72,22 +88,28 @@ export default function InstitutionSettingsPage() {
         period_type: "TERM",
         items: [],
     });
-    const [selectedAcademicYear, setSelectedAcademicYear] = useState(defaultAcademicYear());
+    const [selectedAcademicYear, setSelectedAcademicYear] = useState("");
     const [calendarForm, setCalendarForm] = useState(emptyCalendarForm);
     const [calendarSaving, setCalendarSaving] = useState(false);
     const [calendarResetting, setCalendarResetting] = useState(false);
     const [tab, setTab] = useState("calendar");
-    const load = async (preferredYear) => {
+    const load = async () => {
         setLoading(true);
         setError(null);
+        const catalog = await readInstitutionAcademicYears();
+        const storedYear = catalog.academic_year;
+        setAvailableYears(catalog.catalog || []);
+        setAcademicYear(storedYear);
+        setSelectedAcademicYear(storedYear);
         try {
             const [settings, entries, calendars] = await Promise.all([
                 api.get("/institution/settings"),
                 api.get("/institution/authorization/audit?limit=100"),
                 api.get("/institution/academic-calendars"),
             ]);
-            const fromSettings = savedAcademicYear(settings.settings);
-            setAcademicYear(fromSettings);
+            const year = savedAcademicYear(settings.settings) || storedYear;
+            setAcademicYear(year);
+            setSelectedAcademicYear(year);
             setRows(Object.entries(settings.settings)
                 .filter(([key]) => key !== "academic_year" && key !== "current_academic_year")
                 .map(([key, value]) => ({
@@ -95,14 +117,18 @@ export default function InstitutionSettingsPage() {
                 value: value ?? "",
             })));
             setAudit(entries);
-            setCalendarData(calendars);
-            const year = preferredYear ||
-                fromSettings ||
-                (calendars.items.some((item) => item.academic_year === selectedAcademicYear)
-                    ? selectedAcademicYear
-                    : calendars.items[0]?.academic_year ?? selectedAcademicYear ?? defaultAcademicYear());
-            setSelectedAcademicYear(year);
-            const selected = calendars.items.find((item) => item.academic_year === year);
+            let items = calendars.items ?? [];
+            let selected = items.find((item) => item.academic_year === year);
+            if (year && !selected) {
+                try {
+                    selected = await api.get(`/institution/academic-calendars/${encodeURIComponent(year)}`);
+                    items = [...items, selected];
+                }
+                catch {
+                    selected = null;
+                }
+            }
+            setCalendarData({ ...calendars, items });
             setCalendarForm(formFromCalendar(selected?.effective ?? null));
         }
         catch (e) {
@@ -120,8 +146,9 @@ export default function InstitutionSettingsPage() {
         const key = newKey.trim();
         if (!key)
             return;
+        const discovered = academicYearFromPair(key, newValue);
         if (key === "academic_year" || key === "current_academic_year") {
-            setAcademicYear(newValue.trim());
+            setAcademicYear(discovered || newValue.trim());
             setNewKey("");
             setNewValue("");
             setError(null);
@@ -131,6 +158,8 @@ export default function InstitutionSettingsPage() {
             setError(tx("platform.that-key-already-exists"));
             return;
         }
+        if (discovered)
+            setAcademicYear(discovered);
         setRows((current) => [...current, { key, value: newValue }]);
         setNewKey("");
         setNewValue("");
@@ -147,15 +176,23 @@ export default function InstitutionSettingsPage() {
         setError(null);
         setMessage(null);
         try {
-            const year = academicYear.trim();
+            const pendingKey = newKey.trim();
+            const pendingRows = pendingKey && !rows.some((row) => row.key === pendingKey)
+                ? [...rows, { key: pendingKey, value: newValue }]
+                : rows;
+            const pendingYear = pendingKey ? academicYearFromPair(pendingKey, newValue) : "";
+            const discovered = pendingRows.reduce((found, row) => found || academicYearFromPair(row.key, row.value), "");
+            const year = pendingYear || academicYear.trim() || discovered;
             if (year && !/^\d{4}-\d{4}$/.test(year))
                 throw new Error(tx("common.academic-year-must-use-yyyy-yyyy-format"));
-            const settings = Object.fromEntries(rows
+            const settings = Object.fromEntries(pendingRows
                 .filter((row) => row.key !== "academic_year" && row.key !== "current_academic_year")
                 .map((row) => [row.key, row.value]));
             if (year)
                 settings.academic_year = year;
             await api.put("/institution/settings", { settings });
+            setNewKey("");
+            setNewValue("");
             setMessage(tx("platform.settings-saved"));
             await load();
         }
@@ -166,10 +203,50 @@ export default function InstitutionSettingsPage() {
             setSaving(false);
         }
     };
+    const markCurrent = async (year) => {
+        setMarkingYear(year);
+        setError(null);
+        setMessage(null);
+        try {
+            await api.put("/institution/academic-year", { academic_year: year });
+            setAcademicYear(year);
+            setSelectedAcademicYear(year);
+            setMessage(isFrench ? `${year} est l'année en cours.` : `${year} is the current academic year.`);
+            await load();
+        }
+        catch (e) {
+            setError(e.message || "Unable to mark the academic year as current");
+        }
+        finally {
+            setMarkingYear("");
+        }
+    };
     const selectedCalendar = calendarData.items.find((item) => item.academic_year === selectedAcademicYear);
     const university = isUniversityInstitution(calendarData.institution_type_code || user?.institutionTypeCode);
     const updateCalendarField = (field, value) => {
         setCalendarForm((current) => ({ ...current, [field]: value }));
+    };
+    const selectCalendarYear = async (value) => {
+        setSelectedAcademicYear(value);
+        const year = value.trim();
+        if (!/^\d{4}-\d{4}$/.test(year))
+            return;
+        const known = calendarData.items.find((item) => item.academic_year === year);
+        if (known) {
+            setCalendarForm(formFromCalendar(known.effective ?? null));
+            return;
+        }
+        try {
+            const selected = await api.get(`/institution/academic-calendars/${encodeURIComponent(year)}`);
+            setCalendarData((current) => ({
+                ...current,
+                items: [...current.items.filter((item) => item.academic_year !== year), selected],
+            }));
+            setCalendarForm(formFromCalendar(selected?.effective ?? null));
+        }
+        catch {
+            setCalendarForm(emptyCalendarForm());
+        }
     };
     const saveCalendar = async () => {
         setCalendarSaving(true);
@@ -188,7 +265,7 @@ export default function InstitutionSettingsPage() {
             }));
             await api.put(`/institution/academic-calendars/${year}`, payload);
             setMessage(tx("academic.institution-academic-calendar-saved"));
-            await load(year);
+            await load();
         }
         catch (e) {
             setError(e.message || "Unable to save academic calendar");
@@ -211,7 +288,7 @@ export default function InstitutionSettingsPage() {
         try {
             await api.delete(`/institution/academic-calendars/${selectedAcademicYear}`);
             setMessage(tx("academic.override-removed-the-platform-calendar-is-applied-again"));
-            await load(selectedAcademicYear);
+            await load();
         }
         catch (e) {
             setError(e.message || "Unable to reset academic calendar");
@@ -246,13 +323,13 @@ export default function InstitutionSettingsPage() {
                                             : "Configure academic-year and semester dates. Without an override, platform values apply automatically."
                                         : isFrench
                                             ? "Configurez les dates de l'année académique et des trimestres. Sans surcharge, les valeurs de la plateforme s'appliquent automatiquement."
-                                            : "Configure academic-year and term dates. Without an override, platform values apply automatically." }), _jsxs("div", { className: "max-w-sm space-y-1", children: [_jsx(Label, { htmlFor: "institution-academic-year", children: tx("common.academic-year") }), _jsx(Input, { id: "institution-academic-year", value: selectedAcademicYear, readOnly: true, "aria-readonly": "true", className: "bg-gray-50 text-gray-700" }), _jsx("p", { className: "text-xs text-gray-500", children: isFrench
-                                                ? "Reprise de l'année enregistrée dans les paramètres, ou de l'année actuellement sélectionnée."
-                                                : "Taken from the saved academic year in settings, or the currently selected academic year." })] }), selectedCalendar?.source === "PLATFORM" && (_jsx("div", { className: "rounded-md border border-blue-100 bg-blue-50 px-3 py-2 text-sm text-blue-800", children: tx("academic.these-dates-are-inherited-from-the-platform-save-to-create") })), selectedCalendar?.source === "NONE" && (_jsx("div", { className: "rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800", children: tx("academic.no-platform-calendar-or-override-exists-for-this-year-enter") })), _jsxs("section", { className: "space-y-3", children: [_jsx("h3", { className: "text-sm font-semibold text-gray-900", children: tx("common.academic-year") }), _jsxs("div", { className: "grid gap-4 sm:grid-cols-2", children: [renderCalendarDate("academic_year_start_date", tx("common.start-date")), renderCalendarDate("academic_year_end_date", tx("common.end-date"))] })] }), !university && (_jsxs("section", { className: "space-y-3", children: [_jsx("h3", { className: "text-sm font-semibold text-gray-900", children: tx("common.terms") }), _jsx("div", { className: "space-y-3", children: TERM_FIELDS.map((period) => (_jsxs("div", { className: "grid gap-4 sm:grid-cols-2", children: [renderCalendarDate(period.start, `${isFrench ? period.fr : period.en} - ${tx("common.start")}`), renderCalendarDate(period.end, `${isFrench ? period.fr : period.en} - ${tx("common.end")}`)] }, period.start))) })] })), university && (_jsxs("section", { className: "space-y-3", children: [_jsx("h3", { className: "text-sm font-semibold text-gray-900", children: tx("common.semesters") }), _jsx("div", { className: "space-y-3", children: SEMESTER_FIELDS.map((period) => (_jsxs("div", { className: "grid gap-4 sm:grid-cols-2", children: [renderCalendarDate(period.start, `${isFrench ? period.fr : period.en} - ${tx("common.start")}`), renderCalendarDate(period.end, `${isFrench ? period.fr : period.en} - ${tx("common.end")}`)] }, period.start))) })] })), _jsxs("div", { className: "flex flex-wrap gap-2 border-t border-gray-100 pt-4", children: [_jsx(Button, { type: "button", onClick: saveCalendar, disabled: calendarSaving, children: calendarSaving
+                                            : "Configure academic-year and term dates. Without an override, platform values apply automatically." }), _jsxs("div", { className: "max-w-sm space-y-1", children: [_jsx(Label, { htmlFor: "institution-academic-year", children: tx("common.academic-year") }), _jsx(Input, { id: "institution-academic-year", value: selectedAcademicYear, onChange: (event) => selectCalendarYear(event.target.value), placeholder: "2026-2027", maxLength: 9 }), _jsx("p", { className: "text-xs text-gray-500", children: isFrench
+                                                ? "Enregistrée dans la base lorsque le calendrier est sauvegardé."
+                                                : "Saved in the database when the calendar is saved." })] }), _jsxs("div", { className: "space-y-2", children: [_jsx("h3", { className: "text-sm font-semibold text-gray-900", children: tx("academic.current-academic-year") }), _jsx("p", { className: "text-xs text-gray-500", children: tx("academic.only-the-current-academic-year-is-shown") }), availableYears.length === 0 ? (_jsx("p", { className: "text-sm text-gray-500", children: tx("common.not-configured") })) : availableYears.map((year) => (_jsxs("div", { className: "flex items-center justify-between gap-3 rounded-md border border-gray-200 px-3 py-2", children: [_jsxs("span", { className: "font-medium text-gray-900", children: [year, year === academicYear ? (_jsx(Badge, { className: "ml-2", children: tx("academic.current") })) : null] }), year === academicYear ? null : (_jsx(Button, { type: "button", variant: "outline", size: "sm", disabled: markingYear === year, onClick: () => markCurrent(year), children: markingYear === year ? tx("common.saving") : tx("academic.mark-as-current") }))] }, year))] }), selectedCalendar?.source === "PLATFORM" && (_jsx("div", { className: "rounded-md border border-blue-100 bg-blue-50 px-3 py-2 text-sm text-blue-800", children: tx("academic.these-dates-are-inherited-from-the-platform-save-to-create") })), selectedCalendar?.source === "NONE" && (_jsx("div", { className: "rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800", children: tx("academic.no-platform-calendar-or-override-exists-for-this-year-enter") })), _jsxs("section", { className: "space-y-3", children: [_jsx("h3", { className: "text-sm font-semibold text-gray-900", children: tx("common.academic-year") }), _jsxs("div", { className: "grid gap-4 sm:grid-cols-2", children: [renderCalendarDate("academic_year_start_date", tx("common.start-date")), renderCalendarDate("academic_year_end_date", tx("common.end-date"))] })] }), !university && (_jsxs("section", { className: "space-y-3", children: [_jsx("h3", { className: "text-sm font-semibold text-gray-900", children: tx("common.terms") }), _jsx("div", { className: "space-y-3", children: TERM_FIELDS.map((period) => (_jsxs("div", { className: "grid gap-4 sm:grid-cols-2", children: [renderCalendarDate(period.start, `${isFrench ? period.fr : period.en} - ${tx("common.start")}`), renderCalendarDate(period.end, `${isFrench ? period.fr : period.en} - ${tx("common.end")}`)] }, period.start))) })] })), university && (_jsxs("section", { className: "space-y-3", children: [_jsx("h3", { className: "text-sm font-semibold text-gray-900", children: tx("common.semesters") }), _jsx("div", { className: "space-y-3", children: SEMESTER_FIELDS.map((period) => (_jsxs("div", { className: "grid gap-4 sm:grid-cols-2", children: [renderCalendarDate(period.start, `${isFrench ? period.fr : period.en} - ${tx("common.start")}`), renderCalendarDate(period.end, `${isFrench ? period.fr : period.en} - ${tx("common.end")}`)] }, period.start))) })] })), _jsxs("div", { className: "flex flex-wrap gap-2 border-t border-gray-100 pt-4", children: [_jsx(Button, { type: "button", onClick: saveCalendar, disabled: calendarSaving, children: calendarSaving
                                                 ? tx("common.saving")
                                                 : tx("common.save-calendar") }), _jsxs(Button, { type: "button", variant: "outline", onClick: resetCalendar, disabled: !selectedCalendar?.has_override || calendarResetting, children: [_jsx(RotateCcw, { className: "mr-2 h-4 w-4" }), calendarResetting
                                                     ? tx("common.resetting")
-                                                    : tx("common.reset-to-platform-calendar")] })] })] })] }) }), _jsx("div", { role: "tabpanel", id: "settings-panel-settings", "aria-labelledby": "settings-tab-settings", hidden: tab !== "settings", children: _jsxs(Card, { children: [_jsx(CardHeader, { children: _jsx(CardTitle, { children: tx("common.settings") }) }), _jsxs(CardContent, { className: "space-y-4", children: [_jsxs("div", { className: "max-w-sm space-y-1", children: [_jsx(Label, { htmlFor: "institution-setting-academic-year", children: tx("common.academic-year") }), _jsx(Input, { id: "institution-setting-academic-year", value: academicYear, onChange: (event) => setAcademicYear(event.target.value), placeholder: "2026-2027", maxLength: 9 }), _jsx("p", { className: "text-xs text-gray-500", children: isFrench ? "Enregistrée dans la base et utilisée par les champs d'année de l'établissement." : "Saved in the database and used by this institution's academic-year fields." })] }), _jsxs("form", { onSubmit: addRow, className: "flex flex-col gap-3 sm:flex-row sm:items-end", children: [_jsxs("div", { className: "flex-1 space-y-1", children: [_jsx(Label, { htmlFor: "setting-key", children: tx("common.key") }), _jsx(Input, { id: "setting-key", value: newKey, onChange: (event) => setNewKey(event.target.value), placeholder: "academic_year", maxLength: 100 })] }), _jsxs("div", { className: "flex-1 space-y-1", children: [_jsx(Label, { htmlFor: "setting-value", children: tx("common.value") }), _jsx(Input, { id: "setting-value", value: newValue, onChange: (event) => setNewValue(event.target.value), placeholder: "2025-2026" })] }), _jsx(Button, { type: "submit", variant: "outline", disabled: !newKey.trim(), children: tx("common.add") })] }), loading ? (_jsx("p", { className: "text-sm text-gray-500", children: tx("common.loading") })) : (_jsxs("div", { className: "space-y-2", children: [rows.length === 0 ? (_jsx("p", { className: "text-sm text-gray-500", children: tx("common.no-settings-yet") })) : rows.map((row) => (_jsxs("div", { className: "flex flex-col gap-2 rounded-md border border-gray-200 p-3 sm:flex-row sm:items-center", children: [_jsx("span", { className: "w-full font-mono text-xs text-gray-600 sm:w-56", children: row.key }), _jsx(Input, { value: row.value, onChange: (event) => updateRow(row.key, event.target.value), className: "flex-1" }), _jsx(Button, { type: "button", variant: "outline", size: "sm", onClick: () => removeRow(row.key), children: tx("common.remove") })] }, row.key))), _jsx(Button, { type: "button", onClick: save, disabled: saving, children: saving
+                                                    : tx("common.reset-to-platform-calendar")] })] })] })] }) }), _jsx("div", { role: "tabpanel", id: "settings-panel-settings", "aria-labelledby": "settings-tab-settings", hidden: tab !== "settings", children: _jsxs(Card, { children: [_jsx(CardHeader, { children: _jsx(CardTitle, { children: tx("common.settings") }) }), _jsxs(CardContent, { className: "space-y-4", children: [_jsxs("div", { className: "max-w-sm space-y-1", children: [_jsx(Label, { htmlFor: "institution-setting-academic-year", children: tx("common.academic-year") }), _jsx(Input, { id: "institution-setting-academic-year", value: academicYear, readOnly: true, placeholder: "2026-2027", maxLength: 9, className: "bg-gray-50" }), _jsx("p", { className: "text-xs text-gray-500", children: tx("academic.only-the-current-academic-year-is-shown") })] }), _jsxs("form", { onSubmit: addRow, className: "flex flex-col gap-3 sm:flex-row sm:items-end", children: [_jsxs("div", { className: "flex-1 space-y-1", children: [_jsx(Label, { htmlFor: "setting-key", children: tx("common.key") }), _jsx(Input, { id: "setting-key", value: newKey, onChange: (event) => setNewKey(event.target.value), placeholder: "academic_year", maxLength: 100 })] }), _jsxs("div", { className: "flex-1 space-y-1", children: [_jsx(Label, { htmlFor: "setting-value", children: tx("common.value") }), _jsx(Input, { id: "setting-value", value: newValue, onChange: (event) => setNewValue(event.target.value), placeholder: "2025-2026" })] }), _jsx(Button, { type: "submit", variant: "outline", disabled: !newKey.trim(), children: tx("common.add") })] }), loading ? (_jsx("p", { className: "text-sm text-gray-500", children: tx("common.loading") })) : (_jsxs("div", { className: "space-y-2", children: [rows.length === 0 ? (_jsx("p", { className: "text-sm text-gray-500", children: tx("common.no-settings-yet") })) : rows.map((row) => (_jsxs("div", { className: "flex flex-col gap-2 rounded-md border border-gray-200 p-3 sm:flex-row sm:items-center", children: [_jsx("span", { className: "w-full font-mono text-xs text-gray-600 sm:w-56", children: row.key }), _jsx(Input, { value: row.value, onChange: (event) => updateRow(row.key, event.target.value), className: "flex-1" }), _jsx(Button, { type: "button", variant: "outline", size: "sm", onClick: () => removeRow(row.key), children: tx("common.remove") })] }, row.key))), _jsx(Button, { type: "button", onClick: save, disabled: saving, children: saving
                                                 ? tx("common.saving")
                                                 : tx("common.save") })] }))] })] }) }), _jsx("div", { role: "tabpanel", id: "settings-panel-notifications", "aria-labelledby": "settings-tab-notifications", hidden: tab !== "notifications", children: _jsx(NotificationProviderCard, {}) }), _jsx("div", { role: "tabpanel", id: "settings-panel-audit", "aria-labelledby": "settings-tab-audit", hidden: tab !== "audit", children: _jsxs(Card, { children: [_jsx(CardHeader, { children: _jsx(CardTitle, { children: tx("common.authorization-audit") }) }), _jsx(CardContent, { children: loading ? (_jsx("p", { className: "text-sm text-gray-500", children: tx("common.loading") })) : audit.length === 0 ? (_jsx("p", { className: "text-sm text-gray-500", children: tx("common.no-audit-entries-yet") })) : (_jsx("div", { className: "overflow-x-auto", children: _jsxs("table", { className: "w-full text-left text-sm", children: [_jsx("thead", { className: "border-b text-xs uppercase text-gray-500", children: _jsxs("tr", { children: [_jsx("th", { className: "px-3 py-2", children: tx("subscription.action") }), _jsx("th", { className: "px-3 py-2", children: tx("common.entity-2") }), _jsx("th", { className: "px-3 py-2", children: tx("common.actor") }), _jsx("th", { className: "px-3 py-2", children: tx("common.when") })] }) }), _jsx("tbody", { children: audit.map((entry) => (_jsxs("tr", { className: "border-b last:border-0", children: [_jsxs("td", { className: "px-3 py-2", children: [_jsx("div", { className: "font-medium text-gray-900", children: entry.action }), entry.reason && (_jsx("div", { className: "text-xs text-gray-500", children: entry.reason }))] }), _jsxs("td", { className: "px-3 py-2 text-xs text-gray-600", children: [entry.entity_type, entry.entity_id ? ` #${entry.entity_id}` : ""] }), _jsx("td", { className: "px-3 py-2 text-xs text-gray-600", children: entry.actor_id ?? "-" }), _jsx("td", { className: "px-3 py-2 text-xs text-gray-600", children: entry.created_at
                                                             ? new Date(entry.created_at).toLocaleString()

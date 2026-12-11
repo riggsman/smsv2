@@ -67,8 +67,8 @@ function Dashboard() {
     if (!student)
         return _jsx(NoStudent, {});
     const average = performance?.summary.overall_average_20 ?? null;
-    const year = performance?.student.academic_year || student.academic_year;
-    const term = performance?.student.term;
+    const year = student.academic_year;
+    const term = performance?.student.academic_year === year ? performance?.student.term : null;
     const confirmed = (student.payments || []).filter((payment) => payment.status === "CONFIRMED").slice(0, 5);
     const subtitle = role === "PARENT"
         ? `${student.name} · ${classLine(student)}${year ? ` · ${year}` : ""}`
@@ -120,7 +120,7 @@ function Profile() {
     const { student, role } = useFamily();
     if (!student)
         return _jsx(NoStudent, {});
-    return (_jsxs(_Fragment, { children: [_jsx(PageHead, { eyebrow: "PROFILE", title: student.name, subtitle: classLine(student) }), _jsx(ChildBar, {}), _jsx(Card, { children: _jsxs(Table, { head: ["Detail", "Record"], children: [_jsxs("tr", { children: [_jsx("td", { children: "Class" }), _jsx("td", { children: classLine(student) })] }), _jsxs("tr", { children: [_jsx("td", { children: "Academic year" }), _jsx("td", { children: student.academic_year || "—" })] }), _jsxs("tr", { children: [_jsx("td", { children: "Status" }), _jsx("td", { children: student.status })] }), _jsxs("tr", { children: [_jsx("td", { children: "Gender" }), _jsx("td", { children: student.gender || "—" })] }), _jsxs("tr", { children: [_jsx("td", { children: "Date of birth" }), _jsx("td", { children: formatDate(student.dob) })] }), role === "PARENT" ? _jsxs("tr", { children: [_jsx("td", { children: "Relationship" }), _jsx("td", { children: student.relationship })] }) : null, role === "PARENT" ? _jsxs("tr", { children: [_jsx("td", { children: "Link" }), _jsx("td", { children: student.verified ? "Verified" : "Waiting for the school" })] }) : null] }) })] }));
+    return (_jsxs(_Fragment, { children: [_jsx(PageHead, { eyebrow: "PROFILE", title: student.name, subtitle: classLine(student) }), _jsx(ChildBar, {}), _jsx(Card, { children: _jsxs(Table, { head: ["Detail", "Record"], children: [_jsxs("tr", { children: [_jsx("td", { children: "Class" }), _jsx("td", { children: classLine(student) })] }), _jsxs("tr", { children: [_jsx("td", { children: "Academic year" }), _jsx("td", { children: student.academic_year || "—" })] }), _jsxs("tr", { children: [_jsx("td", { children: "Registration year" }), _jsx("td", { children: student.registration_year || "—" })] }), _jsxs("tr", { children: [_jsx("td", { children: "Date of registration" }), _jsx("td", { children: formatDate(student.registered_at) })] }), _jsxs("tr", { children: [_jsx("td", { children: "Status" }), _jsx("td", { children: student.status })] }), _jsxs("tr", { children: [_jsx("td", { children: "Gender" }), _jsx("td", { children: student.gender || "—" })] }), _jsxs("tr", { children: [_jsx("td", { children: "Date of birth" }), _jsx("td", { children: formatDate(student.dob) })] }), role === "PARENT" ? _jsxs("tr", { children: [_jsx("td", { children: "Relationship" }), _jsx("td", { children: student.relationship })] }) : null, role === "PARENT" ? _jsxs("tr", { children: [_jsx("td", { children: "Link" }), _jsx("td", { children: student.verified ? "Verified" : "Waiting for the school" })] }) : null] }) })] }));
 }
 function Subjects() {
     const { student, performance } = useFamily();

@@ -10,33 +10,34 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { TeacherSwaps } from "@/components/timetable/swaps";
+import { TimetableBoard } from "@/components/timetable/views";
+
+const VIEWERS = new Set(["SCHOOL_ADMIN", "INSTITUTION_ADMIN", "PRINCIPAL", "VICE_PRINCIPAL"]);
+
 export default function PersonalTimetable() {
     const { user } = useAuthStore();
-    const [lang, setLang] = useState(user?.language === "EN" ? "EN" : "FR");
+    const canPickTeacher = VIEWERS.has(user?.role);
     const [entries, setEntries] = useState([]);
+    const [teachers, setTeachers] = useState([]);
+    const [teacherId, setTeacherId] = useState("");
+    const [layout, setLayout] = useState("calendar");
     const [error, setError] = useState(null);
     const [loading, setLoading] = useState(false);
     const [academicYear, setAcademicYear] = useState("");
-    const [days, setDays] = useState({});
+    const [yearReady, setYearReady] = useState(false);
+
     const fetchTimetable = async (year) => {
         const selected = typeof year === "string" ? year : academicYear;
         setLoading(true);
         try {
             const params = new URLSearchParams();
             if (selected)
-                params.append("academic_year", selected);
-            const res = await api.get(`/university/timetable/personal?${params.toString()}`);
+                params.set("academic_year", selected);
+            if (canPickTeacher && teacherId)
+                params.set("teacher_id", teacherId);
+            const path = canPickTeacher ? "/timetable/slots" : "/university/timetable/personal";
+            const res = await api.get(`${path}?${params.toString()}`);
             setEntries(res || []);
-            // Group by day
-            const dayMap = {};
-            (res || []).forEach((e) => {
-                if (!dayMap[e.day])
-                    dayMap[e.day] = [];
-                dayMap[e.day].push(e);
-            });
-            setDays(dayMap);
-            if (selected)
-                setAcademicYear(selected);
             setError(null);
         }
         catch (e) {
@@ -46,29 +47,55 @@ export default function PersonalTimetable() {
             setLoading(false);
         }
     };
+
+    useEffect(() => {
+        if (!canPickTeacher)
+            return;
+        api.get("/teachers?limit=1000").then((rows) => setTeachers(Array.isArray(rows) ? rows : [])).catch(() => setTeachers([]));
+    }, [canPickTeacher]);
+
     useEffect(() => {
         readInstitutionAcademicYear().then((value) => {
-            fetchTimetable(value);
+            if (value)
+                setAcademicYear(value);
+            setYearReady(true);
         });
     }, []);
-    const t = {
-        title: tx("attendance.my-timetable"),
-        subtitle: tx("common.your-personalized-timetable-assigned-subjects-or-enrolled-courses"),
-        academicYear: tx("common.academic-year-2"),
-        day: tx("common.day"),
-        period: tx("attendance.period"),
-        subject: tx("common.subject"),
-        teacher: tx("common.teacher"),
-        classroom: tx("common.classroom"),
-        course: tx("common.course"),
-        noData: tx("attendance.no-timetable"),
-        generate: tx("common.refresh"),
-        mon: tx("common.monday"),
-        tue: tx("common.tuesday"),
-        wed: tx("common.wednesday"),
-        thu: tx("common.thursday"),
-        fri: tx("common.friday"),
-    };
-    const dayLabels = [null, t.mon, t.tue, t.wed, t.thu, t.fri];
-    return (_jsxs("div", { className: "space-y-6", children: [_jsxs("div", { children: [_jsx("h1", { className: "text-2xl font-bold", children: t.title }), _jsx("p", { className: "text-gray-600", children: t.subtitle })] }), error && _jsx(Alert, { variant: "destructive", children: _jsx(AlertDescription, { children: error }) }), _jsxs(Card, { children: [_jsx(CardHeader, { children: _jsx(CardTitle, { children: t.title }) }), _jsxs(CardContent, { children: [_jsxs("div", { className: "flex gap-4 mb-6", children: [_jsxs("div", { children: [_jsx(Label, { children: t.academicYear }), _jsx(Input, { type: "text", value: academicYear, onChange: (e) => setAcademicYear(e.target.value), placeholder: "2026-2027" })] }), _jsx(Button, { type: "button", onClick: fetchTimetable, className: "w-full", disabled: loading, children: loading ? tx("common.loading") : t.generate })] }), _jsx("div", { className: "overflow-x-auto", children: _jsxs("table", { className: "w-full text-sm", children: [_jsx("thead", { children: _jsxs("tr", { className: "border-b", children: [_jsx("th", { className: "text-left pb-2", children: "Period" }), [1, 2, 3, 4, 5].map((d) => (_jsx("th", { className: "text-center pb-2 w-1/5", children: dayLabels[d] }, d)))] }) }), _jsx("tbody", { children: [1, 2, 3, 4, 5, 6, 7, 8].map((period) => (_jsxs("tr", { className: "border-b", children: [_jsx("td", { className: "py-2 font-medium", children: period }), [1, 2, 3, 4, 5].map((d) => (_jsx("td", { className: "py-2 text-center h-24", children: days[d]?.find((e) => e.period === period) ? (_jsxs("div", { className: "bg-blue-50 border border-blue-200 rounded p-2 text-xs", children: [_jsx("div", { className: "font-medium", children: days[d].find((e) => e.period === period).subject_id }), _jsx("div", { className: "text-xs text-gray-600", children: days[d].find((e) => e.period === period).teacher_id }), _jsx("div", { className: "text-xs text-gray-500", children: days[d].find((e) => e.period === period).course_id || "" })] })) : (_jsx("div", { className: "h-16 border border-dashed border-gray-200 rounded flex items-center justify-center text-gray-400 text-xs", children: "-" })) }, d)))] }, period))) })] }) })] })] }), user?.role === "TEACHER" ? _jsx(TeacherSwaps, { academicYear: academicYear }) : null] }));
+
+    useEffect(() => {
+        if (yearReady)
+            fetchTimetable(academicYear);
+    }, [academicYear, teacherId, yearReady]);
+
+    const selectedTeacher = teachers.find((teacher) => String(teacher.id) === String(teacherId));
+    return (_jsxs("div", { className: "space-y-6", children: [
+        _jsxs("div", { children: [
+            _jsx("h1", { className: "text-2xl font-bold", children: tx("attendance.my-timetable") }),
+            _jsx("p", { className: "text-gray-600", children: canPickTeacher
+                ? "Open the week calendar or the table, and choose one teacher to see only that schedule."
+                : tx("common.your-personalized-timetable-assigned-subjects-or-enrolled-courses") }),
+        ] }),
+        error && _jsx(Alert, { variant: "destructive", children: _jsx(AlertDescription, { children: error }) }),
+        _jsxs(Card, { children: [
+            _jsx(CardHeader, { children: _jsx(CardTitle, { children: selectedTeacher?.name || tx("attendance.my-timetable") }) }),
+            _jsxs(CardContent, { children: [
+                _jsxs("div", { className: "mb-6 flex flex-wrap items-end gap-4", children: [
+                    _jsxs("div", { children: [
+                        _jsx(Label, { children: tx("common.academic-year-2") }),
+                        _jsx(Input, { type: "text", value: academicYear, readOnly: true, placeholder: "2026-2027" }),
+                    ] }),
+                    canPickTeacher ? _jsxs("div", { children: [
+                        _jsx(Label, { children: "Teacher schedule" }),
+                        _jsxs("select", { className: "mt-1 w-full rounded-md border px-3 py-2", value: teacherId, onChange: (event) => setTeacherId(event.target.value), children: [
+                            _jsx("option", { value: "", children: "All teachers" }),
+                            teachers.map((teacher) => _jsx("option", { value: teacher.id, children: teacher.name || `Teacher ${teacher.id}` }, teacher.id)),
+                        ] }),
+                    ] }) : null,
+                    _jsx(Button, { type: "button", onClick: () => fetchTimetable(academicYear), disabled: loading, children: loading ? tx("common.loading") : tx("common.refresh") }),
+                ] }),
+                _jsx(TimetableBoard, { slots: entries, view: layout, onViewChange: setLayout, showTeacher: canPickTeacher && !teacherId }),
+            ] }),
+        ] }),
+        user?.role === "TEACHER" ? _jsx(TeacherSwaps, { academicYear: academicYear }) : null,
+    ] }));
 }

@@ -1,0 +1,24 @@
+# VPS web stack. Started after backend/docker-compose.yml, which creates the
+# shared network and the API service named "api".
+# VITE_API_URL is compiled into the site. Leave it as /api/v1 when nginx on
+# this container proxies /api to the API. Set a full https URL only when the
+# API is served from a different host.
+
+name: edusphere-web
+
+services:
+  web:
+    build:
+      context: .
+      args:
+        VITE_API_URL: ${VITE_API_URL:-/api/v1}
+    ports:
+      - "${WEB_PORT:-80}:80"
+    restart: unless-stopped
+    networks:
+      - edusphere
+
+networks:
+  edusphere:
+    external: true
+    name: edusphere

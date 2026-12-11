@@ -11,6 +11,25 @@ export async function readInstitutionAcademicYear() {
     }
 }
 
+export async function readInstitutionAcademicYears() {
+    try {
+        const body = await api.get("/institution/academic-years");
+        const years = Array.isArray(body?.academic_years)
+            ? body.academic_years.map((year) => String(year).trim()).filter((year) => /^\d{4}-\d{4}$/.test(year))
+            : [];
+        const current = (body?.academic_year || "").trim();
+        const academicYear = /^\d{4}-\d{4}$/.test(current) ? current : "";
+        return {
+            years: academicYear ? [academicYear] : [],
+            catalog: years,
+            academic_year: academicYear,
+        };
+    }
+    catch {
+        return { years: [], academic_year: "" };
+    }
+}
+
 export function followingAcademicYear(year) {
     const match = /^(\d{4})-(\d{4})$/.exec(year || "");
     if (!match)

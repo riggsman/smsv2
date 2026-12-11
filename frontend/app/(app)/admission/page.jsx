@@ -30,7 +30,6 @@ const emptyFiles = {
     masters: null,
 };
 function createInitialForm(academicYear = "") {
-    const year = new Date().getFullYear();
     return {
         name: "",
         dob: "",
@@ -52,7 +51,7 @@ function createInitialForm(academicYear = "") {
         emergency_email: "",
         emergency_relationship: "GUARDIAN",
         emergency_address: "",
-        academic_year: academicYear || `${year}-${year + 1}`,
+        academic_year: academicYear,
         class_id: "",
         stream_id: "",
         track: "GENERAL",
@@ -347,7 +346,7 @@ export default function AdmissionPage() {
     const field = (key, label, options, props = {}) => {
         const value = form[key];
         const className = `${styles.field} ${props.full ? styles.full : ""}`;
-        return (_jsxs("label", { className: className, children: [_jsxs("span", { className: styles.label, children: [label, props.required ? _jsx("span", { className: styles.required, children: "*" }) : null] }), options ? (_jsxs("select", { className: styles.select, value: value, onChange: (event) => updateForm(key, event.target.value), children: [_jsx("option", { value: "", children: "\u2014" }), options.map((option) => (_jsx("option", { value: option.value, children: option.label }, option.value)))] })) : props.textarea ? (_jsx("textarea", { className: styles.textarea, value: value, placeholder: props.placeholder, onChange: (event) => updateForm(key, event.target.value) })) : (_jsx("input", { className: styles.input, type: props.type || "text", value: value, placeholder: props.placeholder, onChange: (event) => updateForm(key, event.target.value) }))] }));
+        return (_jsxs("label", { className: className, children: [_jsxs("span", { className: styles.label, children: [label, props.required ? _jsx("span", { className: styles.required, children: "*" }) : null] }), options ? (_jsxs("select", { className: styles.select, value: value, onChange: (event) => updateForm(key, event.target.value), children: [_jsx("option", { value: "", children: "\u2014" }), options.map((option) => (_jsx("option", { value: option.value, children: option.label }, option.value)))] })) : props.textarea ? (_jsx("textarea", { className: styles.textarea, value: value, placeholder: props.placeholder, onChange: (event) => updateForm(key, event.target.value) })) : (_jsx("input", { className: styles.input, type: props.type || "text", value: value, placeholder: props.placeholder, readOnly: props.readOnly, onChange: (event) => updateForm(key, event.target.value) }))] }));
     };
     return (_jsxs("div", { className: styles.page, children: [_jsx("div", { className: styles.header, children: _jsxs("div", { children: [_jsxs("div", { className: styles.eyebrow, children: ["EduSphere \u00B7 ", tx("common.student-affairs")] }), _jsx("h1", { className: styles.title, children: copy.admission }), _jsx("p", { className: styles.subtitle, children: copy.subtitle })] }) }), _jsxs("div", { className: styles.tabs, children: [_jsx("button", { type: "button", className: `${styles.tab} ${activeTab === "form" ? styles.tabActive : ""}`, onClick: () => setActiveTab("form"), children: copy.form }), _jsx("button", { type: "button", className: `${styles.tab} ${activeTab === "students" ? styles.tabActive : ""}`, onClick: () => setActiveTab("students"), children: copy.students })] }), error ? _jsx("div", { className: `${styles.alert} ${styles.alertError}`, children: error }) : null, success ? _jsx("div", { className: `${styles.alert} ${styles.alertSuccess}`, children: success }) : null, activeTab === "form" ? (_jsxs("div", { className: styles.wizardGrid, children: [_jsxs("div", { className: styles.card, children: [_jsxs("div", { className: styles.steps, children: [stepLabels.map((label, index) => (_jsxs("div", { className: `${styles.step} ${step === index ? styles.stepActive : ""} ${step > index ? styles.stepDone : ""}`, children: [_jsx("span", { className: styles.stepNumber, children: index + 1 }), label] }, label))), step === stepLabels.length ? (_jsxs("div", { className: `${styles.step} ${styles.stepDone}`, children: [_jsx("span", { className: styles.stepNumber, children: "\u2713" }), copy.payment] })) : null] }), _jsxs("div", { className: styles.cardBody, children: [step === 0 ? (_jsxs(_Fragment, { children: [_jsx("h2", { className: styles.sectionTitle, children: copy.personal }), _jsx("p", { className: styles.hint, children: tx("validation.fields-marked-with-an-asterisk-are-required") }), _jsxs("div", { className: styles.formGrid, children: [field("name", copy.studentName, undefined, { required: true, full: true, placeholder: "Jean Mbarga" }), field("dob", tx("admission.date-of-birth"), undefined, {
                                                         type: "date",
@@ -378,6 +377,7 @@ export default function AdmissionPage() {
                                                         placeholder: "École polyvalente de Douala",
                                                     }), field("address", tx("common.address"), undefined, { full: true, textarea: true })] })] })) : null, step === 1 ? (_jsxs(_Fragment, { children: [_jsx("h2", { className: styles.sectionTitle, children: copy.academic }), _jsxs("div", { className: styles.formGrid, children: [field("academic_year", tx("common.academic-year"), undefined, {
                                                         required: true,
+                                                        readOnly: true,
                                                         placeholder: "2026-2027",
                                                     }), field("class_id", copy.class, classes.map((item) => ({ value: String(item.id), label: `${item.name}${item.level ? ` · ${item.level}` : ""}` })), { required: true }), field("stream_id", copy.stream, streams.map((item) => ({ value: String(item.id), label: `${item.name} · ${item.capacity}` })), { required: true }), field("track", tx("common.track"), [
                                                         { value: "GENERAL", label: tx("common.general") },
