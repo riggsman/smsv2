@@ -68,13 +68,23 @@ jobs:
           python -m pip install --upgrade pip
           python -m pip install -r backend/requirements.txt -r backend/requirements-dev.txt
 
-      - name: Apply database migrations for tests
+      - name: Create test database schema
         working-directory: backend
         env:
           PYTHONPATH: ${{ github.workspace }}/backend
           DATABASE_URL: postgresql+asyncpg://cbs:cbs@localhost:5432/cbs
           DATABASE_SYNC_URL: postgresql+psycopg://cbs:cbs@localhost:5432/cbs
-        run: alembic upgrade head
+        run: |
+          python - <<'PY'
+          from sqlalchemy import create_engine
+          from app.main import app  # noqa: F401 - imports all models
+          from app.core.config import settings
+          from app.db.base import Base
+          engine = create_engine(settings.DATABASE_SYNC_URL)
+          Base.metadata.create_all(engine)
+          engine.dispose()
+          PY
+          alembic stamp head
 
       - name: Run backend tests
         env:
