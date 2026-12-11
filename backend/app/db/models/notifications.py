@@ -33,7 +33,7 @@ class NotificationSetting(Base):
     smtp_port: Mapped[Optional[int]] = mapped_column(Integer, nullable=True, default=587, server_default="587")
     smtp_username: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
     smtp_password: Mapped[Optional[str]] = mapped_column(String(500), nullable=True)
-    smtp_use_tls: Mapped[bool] = mapped_column(Boolean, default=True, server_default=func.true())
+    smtp_use_tls: Mapped[bool] = mapped_column(Boolean, default=True, server_default="true")
     smtp_from_email: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
     smtp_from_name: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
     sms_webhook_url: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
