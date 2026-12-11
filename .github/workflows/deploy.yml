@@ -1,0 +1,259 @@
+name: CI/CD Pipeline - Test, Build, and Deploy
+
+# Required repository secrets:
+#   SSH_KEY             Private SSH key for the VPS deploy user
+#   BACKEND_ENV         Production backend .env contents (set SECRET_KEY to a strong value)
+#   POSTGRES_PASSWORD   Password for the production PostgreSQL database
+#   MINIO_ROOT_USER     MinIO access key
+#   MINIO_ROOT_PASSWORD MinIO secret key
+# Optional repository variable:
+#   WEB_PORT            Host port for the frontend (defaults to 80)
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-sms-production
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  SSH_HOST: 65.108.132.166
+  SSH_USER: root
+  SSH_PORT: 41113
+  SSH_CONNECT_TIMEOUT: 15
+  APP_DIR: /opt/sms
+
+jobs:
+  test:
+    name: Backend and frontend tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: |
+            backend/requirements.txt
+            backend/requirements-dev.txt
+
+      - name: Install backend dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r backend/requirements.txt -r backend/requirements-dev.txt
+
+      - name: Run backend tests
+        env:
+          PYTHONPATH: ${{ github.workspace }}/backend
+        run: python -m pytest backend/tests -v
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install frontend dependencies
+        working-directory: frontend
+        run: npm ci
+
+      - name: Run frontend tests
+        working-directory: frontend
+        run: npm test
+
+      - name: Build frontend
+        working-directory: frontend
+        run: npm run build
+
+  build-and-deploy:
+    name: Build and deploy to VPS
+    needs: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Build backend and frontend images
+        run: |
+          docker build \
+            -t "smsv2-api:${GITHUB_SHA}" \
+            -t smsv2-api:latest \
+            ./backend
+          docker build \
+            -t "smsv2-web:${GITHUB_SHA}" \
+            -t smsv2-web:latest \
+            ./frontend
+
+      - name: Save and compress images
+        run: |
+          mkdir -p deploy
+          docker save \
+            "smsv2-api:${GITHUB_SHA}" \
+            smsv2-api:latest \
+            "smsv2-web:${GITHUB_SHA}" \
+            smsv2-web:latest \
+            -o deploy/smsv2-images.tar
+          gzip -f deploy/smsv2-images.tar
+
+      - name: Stage deployment configuration
+        env:
+          BACKEND_ENV: ${{ secrets.BACKEND_ENV }}
+          POSTGRES_PASSWORD: ${{ secrets.POSTGRES_PASSWORD }}
+          MINIO_ROOT_USER: ${{ secrets.MINIO_ROOT_USER }}
+          MINIO_ROOT_PASSWORD: ${{ secrets.MINIO_ROOT_PASSWORD }}
+          WEB_PORT: ${{ vars.WEB_PORT || '80' }}
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import os
+          import re
+          from pathlib import Path
+
+          backend_env = os.environ.get("BACKEND_ENV", "")
+          if not backend_env.strip():
+              raise SystemExit("BACKEND_ENV repository secret is required")
+          match = re.search(r"(?m)^\s*SECRET_KEY\s*=\s*(.*?)\s*$", backend_env)
+          if not match:
+              raise SystemExit("BACKEND_ENV must define SECRET_KEY")
+          secret_key = match.group(1).strip().strip("\"'")
+          if len(secret_key) < 32 or secret_key == "change-me-in-production-min-32-chars":
+              raise SystemExit("BACKEND_ENV must contain a strong production SECRET_KEY (at least 32 characters)")
+
+          required = ("POSTGRES_PASSWORD", "MINIO_ROOT_USER", "MINIO_ROOT_PASSWORD")
+          for name in required:
+              if not os.environ.get(name):
+                  raise SystemExit(f"{name} repository secret is required")
+
+          port = os.environ.get("WEB_PORT", "80")
+          if not port.isdecimal() or not 1 <= int(port) <= 65535:
+              raise SystemExit("WEB_PORT must be a valid TCP port")
+
+          payload = Path("deploy/payload")
+          (payload / "backend.env").write_text(
+              backend_env.replace("\r\n", "\n").replace("\r", "\n").rstrip() + "\n",
+              encoding="utf-8",
+          )
+
+          def quote_env(value: str) -> str:
+              if "\n" in value or "\r" in value:
+                  raise SystemExit("Deployment secrets must not contain newline characters")
+              return "'" + value.replace("\\", "\\\\").replace("'", "\\'") + "'"
+
+          compose_env = {
+              "POSTGRES_PASSWORD": os.environ["POSTGRES_PASSWORD"],
+              "MINIO_ROOT_USER": os.environ["MINIO_ROOT_USER"],
+              "MINIO_ROOT_PASSWORD": os.environ["MINIO_ROOT_PASSWORD"],
+              "WEB_PORT": port,
+              "DEPLOY_TAG": os.environ["GITHUB_SHA"],
+          }
+          (payload / "deploy.env").write_text(
+              "".join(f"{key}={quote_env(value)}\n" for key, value in compose_env.items()),
+              encoding="utf-8",
+          )
+          (payload / "backend.env").chmod(0o600)
+          (payload / "deploy.env").chmod(0o600)
+          PY
+          cp deploy/docker-compose.prod.yml deploy/payload/docker-compose.prod.yml
+
+      - name: Install SSH key
+        env:
+          SSH_KEY: ${{ secrets.SSH_KEY }}
+        run: |
+          set -euo pipefail
+          if [ -z "${SSH_KEY:-}" ]; then
+            echo "SSH_KEY repository secret is empty or not configured" >&2
+            exit 1
+          fi
+          KEY_FILE="$RUNNER_TEMP/smsv2_deploy_key"
+          printf '%s\n' "$SSH_KEY" | tr -d '\r' > "$KEY_FILE"
+          chmod 600 "$KEY_FILE"
+          ssh-keygen -y -P '' -f "$KEY_FILE" > "$RUNNER_TEMP/smsv2_deploy_key.pub"
+          echo "VPS deploy key fingerprint:"
+          ssh-keygen -lf "$RUNNER_TEMP/smsv2_deploy_key.pub" -E sha256
+
+      - name: Verify VPS SSH connection
+        run: |
+          set -euo pipefail
+          ssh \
+            -i "$RUNNER_TEMP/smsv2_deploy_key" \
+            -p "$SSH_PORT" \
+            -o BatchMode=yes \
+            -o IdentitiesOnly=yes \
+            -o ConnectTimeout="$SSH_CONNECT_TIMEOUT" \
+            -o ConnectionAttempts=3 \
+            -o ServerAliveInterval=15 \
+            -o ServerAliveCountMax=3 \
+            -o StrictHostKeyChecking=accept-new \
+            "$SSH_USER@$SSH_HOST" \
+            'echo "Authenticated SSH connection established to VPS"; hostname'
+
+      - name: Prepare remote directories
+        run: |
+          ssh \
+            -i "$RUNNER_TEMP/smsv2_deploy_key" \
+            -p "$SSH_PORT" \
+            -o BatchMode=yes \
+            -o IdentitiesOnly=yes \
+            -o ConnectTimeout="$SSH_CONNECT_TIMEOUT" \
+            -o StrictHostKeyChecking=accept-new \
+            "$SSH_USER@$SSH_HOST" \
+            'mkdir -p /tmp/smsv2-deploy /opt/sms'
+
+      - name: Upload images and runtime files
+        run: |
+          scp \
+            -i "$RUNNER_TEMP/smsv2_deploy_key" \
+            -P "$SSH_PORT" \
+            -o BatchMode=yes \
+            -o IdentitiesOnly=yes \
+            -o ConnectTimeout="$SSH_CONNECT_TIMEOUT" \
+            -o StrictHostKeyChecking=accept-new \
+            -r deploy "$SSH_USER@$SSH_HOST:/tmp/smsv2-deploy/"
+
+      - name: Load images and start the stack
+        run: |
+          ssh \
+            -i "$RUNNER_TEMP/smsv2_deploy_key" \
+            -p "$SSH_PORT" \
+            -o BatchMode=yes \
+            -o IdentitiesOnly=yes \
+            -o ConnectTimeout="$SSH_CONNECT_TIMEOUT" \
+            -o ServerAliveInterval=15 \
+            -o ServerAliveCountMax=3 \
+            "$SSH_USER@$SSH_HOST" 'bash -s' <<'REMOTE'
+          set -euo pipefail
+          APP_DIR=/opt/sms
+          STAGE=/tmp/smsv2-deploy/deploy
+          install -d -m 700 "$APP_DIR"
+          install -m 600 "$STAGE/payload/backend.env" "$APP_DIR/backend.env"
+          install -m 600 "$STAGE/payload/deploy.env" "$APP_DIR/deploy.env"
+          install -m 644 "$STAGE/payload/docker-compose.prod.yml" "$APP_DIR/docker-compose.prod.yml"
+
+          echo "Loading smsv2 images..."
+          docker load -i "$STAGE/smsv2-images.tar.gz"
+          cd "$APP_DIR"
+          COMPOSE=(docker compose --env-file "$APP_DIR/deploy.env" -f "$APP_DIR/docker-compose.prod.yml")
+
+          echo "Running database migrations..."
+          "${COMPOSE[@]}" run --rm api alembic upgrade head
+
+          echo "Starting the smsv2 stack..."
+          "${COMPOSE[@]}" up -d --wait --wait-timeout 180
+          "${COMPOSE[@]}" ps
+          curl --fail --silent --show-error "http://127.0.0.1:$(grep '^WEB_PORT=' "$APP_DIR/deploy.env" | cut -d= -f2 | tr -d "'\\\"")/health"
+          echo "Deployment completed successfully."
+          REMOTE
