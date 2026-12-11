@@ -68,6 +68,14 @@ jobs:
           python -m pip install --upgrade pip
           python -m pip install -r backend/requirements.txt -r backend/requirements-dev.txt
 
+      - name: Apply database migrations for tests
+        working-directory: backend
+        env:
+          PYTHONPATH: ${{ github.workspace }}/backend
+          DATABASE_URL: postgresql+asyncpg://cbs:cbs@localhost:5432/cbs
+          DATABASE_SYNC_URL: postgresql+psycopg://cbs:cbs@localhost:5432/cbs
+        run: alembic upgrade head
+
       - name: Run backend tests
         env:
           PYTHONPATH: ${{ github.workspace }}/backend
