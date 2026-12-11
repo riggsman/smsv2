@@ -35,6 +35,21 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
 
+    services:
+      postgres:
+        image: postgres:15-alpine
+        env:
+          POSTGRES_USER: cbs
+          POSTGRES_PASSWORD: cbs
+          POSTGRES_DB: cbs
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U cbs -d cbs"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
@@ -56,6 +71,8 @@ jobs:
       - name: Run backend tests
         env:
           PYTHONPATH: ${{ github.workspace }}/backend
+          DATABASE_URL: postgresql+asyncpg://cbs:cbs@localhost:5432/cbs
+          DATABASE_SYNC_URL: postgresql+psycopg://cbs:cbs@localhost:5432/cbs
         run: python -m pytest backend/tests -v
 
       - name: Set up Node.js
