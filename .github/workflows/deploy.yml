@@ -118,6 +118,7 @@ jobs:
           WEB_PORT: ${{ vars.WEB_PORT || '80' }}
         run: |
           set -euo pipefail
+          mkdir -p deploy/payload
           python3 - <<'PY'
           import os
           import re
@@ -153,17 +154,14 @@ jobs:
                   raise SystemExit("Deployment secrets must not contain newline characters")
               return "'" + value.replace("\\", "\\\\").replace("'", "\\'") + "'"
 
-          compose_env = {
+          secrets = {
               "POSTGRES_PASSWORD": os.environ["POSTGRES_PASSWORD"],
               "MINIO_ROOT_USER": os.environ["MINIO_ROOT_USER"],
               "MINIO_ROOT_PASSWORD": os.environ["MINIO_ROOT_PASSWORD"],
-              "WEB_PORT": port,
-              "DEPLOY_TAG": os.environ["GITHUB_SHA"],
           }
-          (payload / "deploy.env").write_text(
-              "".join(f"{key}={quote_env(value)}\n" for key, value in compose_env.items()),
-              encoding="utf-8",
-          )
+          lines = [f"{key}={quote_env(value)}\n" for key, value in secrets.items()]
+          lines.extend((f"WEB_PORT={port}\n", f"DEPLOY_TAG={os.environ['GITHUB_SHA']}\n"))
+          (payload / "deploy.env").write_text("".join(lines), encoding="utf-8")
           (payload / "backend.env").chmod(0o600)
           (payload / "deploy.env").chmod(0o600)
           PY
@@ -254,6 +252,7 @@ jobs:
           echo "Starting the smsv2 stack..."
           "${COMPOSE[@]}" up -d --wait --wait-timeout 180
           "${COMPOSE[@]}" ps
-          curl --fail --silent --show-error "http://127.0.0.1:$(grep '^WEB_PORT=' "$APP_DIR/deploy.env" | cut -d= -f2 | tr -d "'\\\"")/health"
+          WEB_PORT="$(grep '^WEB_PORT=' "$APP_DIR/deploy.env" | cut -d= -f2)"
+          curl --fail --silent --show-error "http://127.0.0.1:${WEB_PORT}/health"
           echo "Deployment completed successfully."
           REMOTE
