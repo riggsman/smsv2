@@ -103,7 +103,8 @@ def test_get_notification_settings_uses_env_defaults(client, school_admin):
     data = response.json()
     assert data["smtp_host"] == settings.SMTP_HOST
     assert data["smtp_port"] == settings.SMTP_PORT
-    assert data["smtp_username"] == settings.SMTP_USERNAME
+    # Empty env values are normalised to None by get_env_smtp_config().
+    assert data["smtp_username"] == (settings.SMTP_USERNAME or None)
     assert data["smtp_use_tls"] == settings.SMTP_USE_TLS
     assert data["smtp_configured"] is True
     assert data["smtp_password_configured"] is True

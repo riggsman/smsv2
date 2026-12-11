@@ -136,7 +136,7 @@ class UniversityCourseEnrollment(Base):
     academic_year: Mapped[str] = mapped_column(String(20), nullable=False)
     term: Mapped[int] = mapped_column(Integer, nullable=False)
     enrolled_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
-    status: Mapped[str] = mapped_column(String(20), default="ACTIVE")
+    status: Mapped[str] = mapped_column(String(20), default="ACTIVE", server_default="ACTIVE")
 
     __table_args__ = (
         Index("idx_university_course_enrollments_school_id", "school_id"),

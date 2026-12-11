@@ -26,17 +26,17 @@ class SubscriptionPlan(Base):
     code: Mapped[str] = mapped_column(String(50), nullable=False, unique=True)
     name: Mapped[str] = mapped_column(String(150), nullable=False)
     description: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
-    price_xaf: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    price_xaf: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
     billing_period: Mapped[str] = mapped_column(
         String(20), nullable=False, default="MONTHLY", server_default="MONTHLY"
     )
-    duration_days: Mapped[int] = mapped_column(Integer, nullable=False, default=30)
+    duration_days: Mapped[int] = mapped_column(Integer, nullable=False, default=30, server_default="30")
     is_active: Mapped[bool] = mapped_column(
         Boolean, nullable=False, default=True, server_default="true"
     )
     max_students: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
     max_users: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
-    sort_order: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    sort_order: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
     created_by: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
     updated_by: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
     created_at: Mapped[datetime] = mapped_column(
@@ -71,7 +71,7 @@ class TenantSubscription(Base):
     )
     starts_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, default=func.now()
-    )
+    , server_default=func.now())
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     cancelled_at: Mapped[Optional[datetime]] = mapped_column(
         DateTime(timezone=True), nullable=True

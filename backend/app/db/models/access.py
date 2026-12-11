@@ -29,9 +29,9 @@ class Module(Base):
     name: Mapped[str] = mapped_column(String(150), nullable=False)
     description: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
     category: Mapped[Optional[str]] = mapped_column(String(100), nullable=True)
-    manifest_version: Mapped[str] = mapped_column(String(30), default="1.0.0", nullable=False)
+    manifest_version: Mapped[str] = mapped_column(String(30), default="1.0.0", nullable=False, server_default="1.0.0")
     navigation_metadata: Mapped[Optional[dict[str, Any]]] = mapped_column(JSON, nullable=True)
-    status: Mapped[str] = mapped_column(String(20), default="ACTIVE", nullable=False)
+    status: Mapped[str] = mapped_column(String(20), default="ACTIVE", nullable=False, server_default="ACTIVE")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
@@ -53,10 +53,10 @@ class Feature(Base):
     code: Mapped[str] = mapped_column(String(150), nullable=False, unique=True)
     name: Mapped[str] = mapped_column(String(150), nullable=False)
     description: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
-    capability_type: Mapped[str] = mapped_column(String(20), default="FEATURE", nullable=False)
-    manifest_version: Mapped[str] = mapped_column(String(30), default="1.0.0", nullable=False)
+    capability_type: Mapped[str] = mapped_column(String(20), default="FEATURE", nullable=False, server_default="FEATURE")
+    manifest_version: Mapped[str] = mapped_column(String(30), default="1.0.0", nullable=False, server_default="1.0.0")
     configuration_metadata: Mapped[Optional[dict[str, Any]]] = mapped_column(JSON, nullable=True)
-    status: Mapped[str] = mapped_column(String(20), default="ACTIVE", nullable=False)
+    status: Mapped[str] = mapped_column(String(20), default="ACTIVE", nullable=False, server_default="ACTIVE")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
@@ -87,7 +87,7 @@ class FeatureDependency(Base):
     depends_on_feature_id: Mapped[int] = mapped_column(
         Integer, ForeignKey("features.id", ondelete="CASCADE"), nullable=False
     )
-    dependency_type: Mapped[str] = mapped_column(String(20), default="REQUIRED", nullable=False)
+    dependency_type: Mapped[str] = mapped_column(String(20), default="REQUIRED", nullable=False, server_default="REQUIRED")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
     __table_args__ = (
@@ -115,7 +115,7 @@ class PlatformFeaturePolicy(Base):
         nullable=False,
         unique=True,
     )
-    global_mode: Mapped[str] = mapped_column(String(20), default="AVAILABLE", nullable=False)
+    global_mode: Mapped[str] = mapped_column(String(20), default="AVAILABLE", nullable=False, server_default="AVAILABLE")
     default_tenant_enabled: Mapped[bool] = mapped_column(
         Boolean, default=True, server_default="true", nullable=False
     )
@@ -184,7 +184,7 @@ class Permission(Base):
     is_custom: Mapped[bool] = mapped_column(
         Boolean, default=False, server_default="false", nullable=False
     )
-    status: Mapped[str] = mapped_column(String(20), default="ACTIVE", nullable=False)
+    status: Mapped[str] = mapped_column(String(20), default="ACTIVE", nullable=False, server_default="ACTIVE")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
@@ -261,9 +261,9 @@ class Role(Base):
     code: Mapped[str] = mapped_column(String(100), nullable=False, unique=True)
     name: Mapped[str] = mapped_column(String(150), nullable=False)
     description: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
-    role_type: Mapped[str] = mapped_column(String(30), default="TENANT", nullable=False)
+    role_type: Mapped[str] = mapped_column(String(30), default="TENANT", nullable=False, server_default="TENANT")
     is_system: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false", nullable=False)
-    status: Mapped[str] = mapped_column(String(20), default="ACTIVE", nullable=False)
+    status: Mapped[str] = mapped_column(String(20), default="ACTIVE", nullable=False, server_default="ACTIVE")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now()

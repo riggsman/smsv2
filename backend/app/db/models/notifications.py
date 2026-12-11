@@ -20,13 +20,13 @@ class NotificationSetting(Base):
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     school_id: Mapped[int] = mapped_column(Integer, ForeignKey("schools.id", ondelete="RESTRICT"), nullable=False)
-    mode: Mapped[str] = mapped_column(String(30), default="ordered_fallback")  # ordered_fallback | broadcast
-    channel_order: Mapped[List[str]] = mapped_column(JSONB, default=["whatsapp", "sms", "email", "inapp"])
-    activated_channels: Mapped[List[str]] = mapped_column(JSONB, default=["sms", "inapp"])
-    whatsapp_enabled: Mapped[bool] = mapped_column(Boolean, default=False)
-    sms_enabled: Mapped[bool] = mapped_column(Boolean, default=True)
-    email_enabled: Mapped[bool] = mapped_column(Boolean, default=False)
-    inapp_enabled: Mapped[bool] = mapped_column(Boolean, default=True)
+    mode: Mapped[str] = mapped_column(String(30), default="ordered_fallback", server_default="ordered_fallback")  # ordered_fallback | broadcast
+    channel_order: Mapped[List[str]] = mapped_column(JSONB, default=["whatsapp", "sms", "email", "inapp"], server_default='["whatsapp", "sms", "email", "inapp"]')
+    activated_channels: Mapped[List[str]] = mapped_column(JSONB, default=["sms", "inapp"], server_default='["sms", "inapp"]')
+    whatsapp_enabled: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
+    sms_enabled: Mapped[bool] = mapped_column(Boolean, default=True, server_default="true")
+    email_enabled: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
+    inapp_enabled: Mapped[bool] = mapped_column(Boolean, default=True, server_default="true")
     quiet_hours_start: Mapped[Optional[str]] = mapped_column(String(10), nullable=True)  # HH:MM
     quiet_hours_end: Mapped[Optional[str]] = mapped_column(String(10), nullable=True)  # HH:MM
     smtp_host: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
@@ -58,9 +58,9 @@ class NotificationTemplate(Base):
     school_id: Mapped[int] = mapped_column(Integer, ForeignKey("schools.id", ondelete="RESTRICT"), nullable=False)
     event_type: Mapped[str] = mapped_column(String(50), nullable=False)  # absence_recorded, payment_confirmed, etc.
     channel: Mapped[str] = mapped_column(String(30), nullable=False)  # whatsapp | sms | email | inapp
-    language: Mapped[str] = mapped_column(String(5), default="FR")  # FR | EN
+    language: Mapped[str] = mapped_column(String(5), default="FR", server_default="FR")  # FR | EN
     template_text: Mapped[str] = mapped_column(Text, nullable=False)
-    is_active: Mapped[bool] = mapped_column(Boolean, default=True)
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True, server_default="true")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
 

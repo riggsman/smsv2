@@ -283,7 +283,7 @@ def test_gce_template_upload_creates_secondary_second_cycle_offerings_and_skips_
     class_response = client.post(
         "/api/v1/academic/classes",
         headers=school_admin["headers"],
-        json={"name": "Form 5", "section": "EN", "level": "SECONDARY", "cycle": "UPPER_SECONDARY"},
+        json={"name": "Upper Sixth", "section": "EN", "level": "SECONDARY", "cycle": "2nd Cycle"},
     )
     assert class_response.status_code == 201, class_response.text
     stream_response = client.post(
@@ -296,7 +296,7 @@ def test_gce_template_upload_creates_secondary_second_cycle_offerings_and_skips_
     template = client.get("/api/v1/curriculum/template", headers=school_admin["headers"])
     assert template.status_code == 200, template.text
     workbook = load_workbook(BytesIO(template.content))
-    offering = ["0765", "Form 5", "SCIENCE", "2026-2027", "1", "A1-PURE-2026-S1", 30, "DRAFT"]
+    offering = ["0765", "Upper Sixth", "SCIENCE", "2026-2027", "1", "A1-PURE-2026-S1", 30, "DRAFT"]
     workbook["CourseOfferings"].append(offering)
     workbook["CourseOfferings"].append(offering)
     output = BytesIO()

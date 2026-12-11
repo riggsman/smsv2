@@ -74,8 +74,11 @@ jobs:
           PYTHONPATH: ${{ github.workspace }}/backend
           DATABASE_URL: postgresql+asyncpg://cbs:cbs@localhost:5432/cbs
           DATABASE_SYNC_URL: postgresql+psycopg://cbs:cbs@localhost:5432/cbs
+          PLATFORM_TEST_EMAIL: platform.test@example.com
+          PLATFORM_TEST_PASSWORD: TestPass1234
         run: |
           python - <<'PY'
+          import os
           from sqlalchemy import create_engine
           from app.main import app  # noqa: F401 - imports all models
           from app.core.config import settings
@@ -83,6 +86,20 @@ jobs:
           engine = create_engine(settings.DATABASE_SYNC_URL)
           Base.metadata.create_all(engine)
           engine.dispose()
+          import psycopg
+          with psycopg.connect(settings.DATABASE_SYNC_URL.replace("+psycopg", ""), autocommit=False) as conn:
+              with open("seed/reference_data.sql", encoding="utf-8") as seed_file:
+                  conn.execute(seed_file.read())
+              conn.commit()
+          from app.core.security import hash_password
+          with psycopg.connect(settings.DATABASE_SYNC_URL.replace("+psycopg", ""), autocommit=False) as conn:
+              conn.execute(
+                  "INSERT INTO users (school_id, user_type, role, name, email, password_hash, status, language) "
+                  "VALUES (NULL, 'PLATFORM', 'SUPER_ADMIN', 'Platform Test Admin', %s, %s, 'ACTIVE', 'EN') "
+                  "ON CONFLICT (email) DO NOTHING",
+                  (os.environ["PLATFORM_TEST_EMAIL"], hash_password(os.environ["PLATFORM_TEST_PASSWORD"])),
+              )
+              conn.commit()
           PY
           alembic stamp head
 
@@ -91,6 +108,13 @@ jobs:
           PYTHONPATH: ${{ github.workspace }}/backend
           DATABASE_URL: postgresql+asyncpg://cbs:cbs@localhost:5432/cbs
           DATABASE_SYNC_URL: postgresql+psycopg://cbs:cbs@localhost:5432/cbs
+          # Test-only SMTP placeholders; the notification tests expect SMTP to be configured.
+          SMTP_HOST: smtp.test.invalid
+          SMTP_USERNAME: test-user
+          SMTP_PASSWORD: test-password
+          SMTP_FROM_EMAIL: noreply@test.invalid
+          PLATFORM_TEST_EMAIL: platform.test@example.com
+          PLATFORM_TEST_PASSWORD: TestPass1234
         run: python -m pytest backend/tests -v
 
       - name: Set up Node.js
