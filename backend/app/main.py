@@ -39,6 +39,7 @@ from app.modules.academic_structure import (
 from app.modules.curriculum import router as curriculum_router
 from app.modules.teachers import router as teachers_router
 from app.modules.admission import router as admission_router
+from app.modules.class_list.router import router as class_list_router
 from app.modules.academics import router as academics_router
 from app.modules.transcripts import router as transcripts_router
 from app.modules.performance.router import router as performance_router
@@ -185,6 +186,7 @@ def create_app() -> FastAPI:
     app.include_router(curriculum_router, prefix="/api/v1/curriculum", tags=["Curriculum"])
     app.include_router(teachers_router, prefix="/api/v1/teachers", tags=["Teachers"])
     app.include_router(admission_router, prefix="/api/v1/admission", tags=["Admission"])
+    app.include_router(class_list_router, prefix="/api/v1/class-lists", tags=["Class List"])
     app.include_router(academics_router, prefix="/api/v1/academics", tags=["Academics"])
     app.include_router(transcripts_router, prefix="/api/v1/academics", tags=["Academics"])
     app.include_router(performance_router, prefix="/api/v1/academics", tags=["Academics"])

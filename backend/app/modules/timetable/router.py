@@ -42,6 +42,7 @@ class SlotCreateRequest(BaseModel):
     class_id: int
     stream_id: int
     subject_id: int
+    teacher_id: Optional[int] = None
     phone: Optional[str] = None
     contract_number: Optional[str] = None
 
@@ -83,13 +84,18 @@ async def create_slot(
     current_user: dict = Depends(get_current_user),
     tenant: dict = Depends(get_tenant_context),
 ):
-    """Tenant admin allocates one lesson for one day. Phone or contract number identifies the teacher."""
+    """Tenant admin allocates one lesson for one day. Choose a teacher, or identify one by phone or contract number."""
     _require(current_user, SLOT_ADMINS)
     school_id = tenant["school_id"]
     await _owned(db, school_id, Class, payload.class_id, "Class")
     await _owned(db, school_id, Stream, payload.stream_id, "Stream")
     await _owned(db, school_id, Subject, payload.subject_id, "Subject")
-    teacher = await resolve_teacher(db, school_id, payload.phone, payload.contract_number)
+    if payload.teacher_id is not None:
+        teacher = await db.get(Teacher, payload.teacher_id)
+        if teacher is None or teacher.school_id != school_id:
+            raise HTTPException(status_code=404, detail="Teacher not found in your school")
+    else:
+        teacher = await resolve_teacher(db, school_id, payload.phone, payload.contract_number)
     start = stamp(parse_clock(payload.start_time))
     end = stamp(parse_clock(payload.end_time))
     await assert_no_overlap(

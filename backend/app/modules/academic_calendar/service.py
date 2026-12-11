@@ -453,6 +453,9 @@ async def upsert_institution_calendar(
         previous_value=previous,
         new_value=payload.model_dump(mode="json"),
     )
+    from app.modules.access.academic_year import write_school_academic_year
+
+    await write_school_academic_year(db, school_id, academic_year, actor_id)
     await db.commit()
     await db.refresh(calendar)
     return calendar

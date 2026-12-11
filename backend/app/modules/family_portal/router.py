@@ -23,6 +23,7 @@ from app.db.models.enrollment import Enrollment
 from app.db.models.fees import Invoice, Payment, Receipt
 from app.db.models.identity import Parent, ParentLink, School, Student
 from app.modules.academic_calendar.service import get_institution_type_code
+from app.modules.access.academic_year import read_school_academic_year
 from app.modules.family_portal.report_card_pdf import render_report_card_pdf
 from app.modules.family_portal.scope import family_student_ids
 from app.modules.performance.service import _period
@@ -54,12 +55,18 @@ async def _student_card(
     relationship: str,
     verified: bool,
 ) -> dict:
+    profile = await db.scalar(select(StudentProfile).where(StudentProfile.student_id == student.id))
+    registered_at = None
+    if profile is not None:
+        registered_at = profile.submitted_at or profile.created_at
+    elif student.created_at is not None:
+        registered_at = student.created_at
     base = {
         "id": student.id,
         "name": student.name,
-        "registration_number": (
-            await db.scalar(select(StudentProfile.registration_number).where(StudentProfile.student_id == student.id))
-        ),
+        "registration_number": profile.registration_number if profile else None,
+        "registered_at": _iso(registered_at),
+        "registration_year": None,
         "gender": student.gender,
         "status": student.status,
         "dob": _iso(student.dob),
@@ -84,19 +91,38 @@ async def _student_card(
     if not verified:
         return base
 
-    enrollment = await db.scalar(
+    current_year = await read_school_academic_year(db, school_id)
+    enrollments = (
+        await db.scalars(
+            select(Enrollment)
+            .where(
+                Enrollment.school_id == school_id,
+                Enrollment.student_id == student.id,
+                Enrollment.status == "ACTIVE",
+            )
+            .order_by(Enrollment.academic_year.asc(), Enrollment.id.asc())
+        )
+    ).all()
+    registered = await db.scalar(
         select(Enrollment)
         .where(
             Enrollment.school_id == school_id,
             Enrollment.student_id == student.id,
-            Enrollment.status == "ACTIVE",
         )
-        .order_by(Enrollment.academic_year.desc())
+        .order_by(Enrollment.academic_year.asc(), Enrollment.id.asc())
     )
+    if registered is not None:
+        base["registration_year"] = registered.academic_year
+    enrollment = next((item for item in enrollments if current_year and item.academic_year == current_year), None)
+    if enrollment is None and enrollments:
+        enrollment = enrollments[-1]
+    if current_year:
+        base["academic_year"] = current_year
+    elif enrollment is not None:
+        base["academic_year"] = enrollment.academic_year
     if enrollment is not None:
         class_obj = await db.get(Class, enrollment.class_id)
         stream_obj = await db.get(Stream, enrollment.stream_id)
-        base["academic_year"] = enrollment.academic_year
         base["class_id"] = enrollment.class_id
         base["stream_id"] = enrollment.stream_id
         base["class_name"] = class_obj.name if class_obj and class_obj.school_id == school_id else None

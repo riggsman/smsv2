@@ -30,7 +30,15 @@ from app.db.models.access import (
     UserRole,
 )
 from app.db.models.identity import InstitutionMembership, School, User
-from app.modules.access.academic_year import normalize_settings, read_school_academic_year
+from pydantic import BaseModel, Field
+
+from app.modules.access.academic_year import (
+    normalize_settings,
+    read_school_academic_year,
+    read_school_academic_years,
+    valid_academic_year,
+    write_school_academic_year,
+)
 from app.modules.access.service import (
     describe_tenant_feature,
     evaluate_effective_access,
@@ -2761,6 +2769,57 @@ async def get_institution_academic_year(
     """Current academic year saved for this institution. Any tenant user may read it."""
     del current_user
     year = await read_school_academic_year(db, int(context["school_id"]))
+    return {"academic_year": year}
+
+
+@router.get("/academic-years", tags=["Institution Configuration"])
+async def list_institution_academic_years(
+    context: dict[str, Any] = Depends(get_tenant_context),
+    current_user: dict[str, Any] = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """Academic years stored for this institution. Any tenant user may read them."""
+    del current_user
+    school_id = int(context["school_id"])
+    years = await read_school_academic_years(db, school_id)
+    current = await read_school_academic_year(db, school_id)
+    return {"academic_years": years, "academic_year": current}
+
+
+class AcademicYearMarkRequest(BaseModel):
+    academic_year: str = Field(..., min_length=9, max_length=9)
+
+
+@router.put("/academic-year", tags=["Institution Configuration"])
+async def mark_institution_academic_year(
+    payload: AcademicYearMarkRequest,
+    context: dict[str, Any] = Depends(get_tenant_context),
+    current_user: dict[str, Any] = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """Mark one stored academic year as the only year shown for this institution."""
+    _require_institution_admin(context)
+    year = valid_academic_year(payload.academic_year)
+    school_id = int(context["school_id"])
+    known = await read_school_academic_years(db, school_id)
+    if year not in known:
+        raise HTTPException(
+            status_code=422,
+            detail="Choose an academic year that is already stored for this institution",
+        )
+    previous = await read_school_academic_year(db, school_id)
+    await write_school_academic_year(db, school_id, year, current_user["id"])
+    await record_authorization_audit(
+        db,
+        actor_id=current_user["id"],
+        action="institution.academic_year.current",
+        entity_type="institution_settings",
+        entity_id=str(school_id),
+        school_id=school_id,
+        previous_value={"academic_year": previous},
+        new_value={"academic_year": year},
+    )
+    await db.commit()
     return {"academic_year": year}
 
 

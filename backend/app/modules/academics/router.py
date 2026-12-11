@@ -503,15 +503,14 @@ async def list_pending_grades(
     stream_id: Optional[int] = Query(None),
     subject_id: Optional[int] = Query(None),
 ):
-    """List marks awaiting approval. Role: PRINCIPAL | SCHOOL_ADMIN."""
+    """List marks for the principal to review. Role: PRINCIPAL | SCHOOL_ADMIN | INSTITUTION_ADMIN."""
     _deny_platform_grades(current_user)
-    if current_user["role"] not in ("PRINCIPAL", "SCHOOL_ADMIN", "SUPER_ADMIN"):
+    if current_user["role"] not in ("PRINCIPAL", "SCHOOL_ADMIN", "INSTITUTION_ADMIN", "SUPER_ADMIN"):
         raise HTTPException(status_code=403, detail="Insufficient permissions")
 
     school_id = tenant["school_id"]
     conditions = [
         Grade.school_id == school_id,
-        Grade.approval_status.in_(["SUBMITTED", "REJECTED"]),
     ]
     if academic_year:
         conditions.append(Assessment.academic_year == academic_year)
@@ -565,7 +564,7 @@ async def approve_grade(
 ):
     """Approve one mark. Publishes the assessment once every mark is approved."""
     _deny_platform_grades(current_user)
-    if current_user["role"] not in ("PRINCIPAL", "SCHOOL_ADMIN", "SUPER_ADMIN"):
+    if current_user["role"] not in ("PRINCIPAL", "SCHOOL_ADMIN", "INSTITUTION_ADMIN", "SUPER_ADMIN"):
         raise HTTPException(status_code=403, detail="Insufficient permissions")
 
     school_id = tenant["school_id"]
@@ -615,7 +614,7 @@ async def reject_grade(
 ):
     """Return one mark to the teacher for correction."""
     _deny_platform_grades(current_user)
-    if current_user["role"] not in ("PRINCIPAL", "SCHOOL_ADMIN", "SUPER_ADMIN"):
+    if current_user["role"] not in ("PRINCIPAL", "SCHOOL_ADMIN", "INSTITUTION_ADMIN", "SUPER_ADMIN"):
         raise HTTPException(status_code=403, detail="Insufficient permissions")
     if not payload.reason or not payload.reason.strip():
         raise HTTPException(status_code=422, detail="A rejection reason is required")

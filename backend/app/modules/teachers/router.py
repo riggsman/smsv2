@@ -148,7 +148,7 @@ async def list_teachers(
     limit: int = Query(100, ge=1, le=1000),
 ):
     """List teachers for the current school, including the linked user name."""
-    if current_user["role"] not in ("SUPER_ADMIN", "SCHOOL_ADMIN", "PRINCIPAL", "VICE_PRINCIPAL", "PROPRIETOR", "TEACHER"):
+    if current_user["role"] not in ("SUPER_ADMIN", "SCHOOL_ADMIN", "INSTITUTION_ADMIN", "PRINCIPAL", "VICE_PRINCIPAL", "PROPRIETOR", "TEACHER"):
         raise HTTPException(status_code=403, detail="Insufficient permissions")
     school_id = tenant["school_id"]
     stmt = (

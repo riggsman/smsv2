@@ -26,8 +26,10 @@ def reject_platform(current_user: dict) -> None:
 def parse_clock(value: str) -> time:
     text = (value or "").strip()
     try:
-        hour, minute = text.split(":")
-        clock = time(int(hour), int(minute))
+        parts = text.split(":")
+        if len(parts) < 2:
+            raise ValueError
+        clock = time(int(parts[0]), int(parts[1]))
     except (TypeError, ValueError):
         raise HTTPException(status_code=422, detail="Times must use HH:MM")
     return clock

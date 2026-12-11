@@ -550,7 +550,6 @@ async def main() -> None:
         monday = date(2026, 9, 7)
 
         async def schedule(class_row, subjects):
-            nonlocal free
             for subject in subjects:
                 exists = await session.scalar(
                     select(Timetable).where(
