@@ -13,9 +13,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 COPY requirements.txt ./
 RUN pip install --no-cache-dir -r requirements.txt
 
-# Settings reads /app/.env. The file stays gitignored; it must sit beside
-# this Dockerfile on the machine that builds the image.
-COPY .env .env
+# Secrets are not baked into the image. Compose injects backend/.env at runtime via env_file.
 COPY . .
 
 RUN useradd --create-home --uid 10001 appuser \

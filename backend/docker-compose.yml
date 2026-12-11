@@ -1,5 +1,5 @@
 # VPS API stack. GitHub Actions runs this on every push to main.
-# backend/.env is gitignored and is copied into the API image at build time.
+# backend/.env is gitignored and is injected at runtime via env_file (not baked into the image).
 # Compose overrides hostnames so the containers talk to postgres, redis, and minio by service name.
 # Set POSTGRES_PASSWORD, SECRET_KEY, ALLOWED_HOSTS, and CORS_ORIGINS in that file.
 # ALLOWED_HOSTS must include the public site host, because nginx forwards that Host header.
