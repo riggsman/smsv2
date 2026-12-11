@@ -37,5 +37,7 @@ jobs:
         flake8 backend --count --exit-zero --max-complexity=10 --max-line-length=127 --statistics
     - name: Test with pytest
       working-directory: backend
+      env:
+        PYTHONPATH: ${{ github.workspace }}/backend
       run: |
         pytest
