@@ -1,6 +1,6 @@
 name: CI/CD Pipeline - Test, Build, and Deploy
 
-# Required repository secrets:
+# Required secrets in the BACKEND_ENV GitHub Actions environment:
 #   SSH_KEY             Private SSH key for the VPS deploy user
 #   BACKEND_ENV         Production backend .env contents (set SECRET_KEY to a strong value)
 #   POSTGRES_PASSWORD   Password for the production PostgreSQL database
@@ -140,6 +140,7 @@ jobs:
     name: Build and deploy to VPS
     needs: test
     runs-on: ubuntu-latest
+    environment: BACKEND_ENV
     timeout-minutes: 30
 
     steps:
