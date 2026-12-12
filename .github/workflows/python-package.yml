@@ -13,6 +13,20 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:15-alpine
+        env:
+          POSTGRES_USER: cbs
+          POSTGRES_PASSWORD: cbs
+          POSTGRES_DB: cbs
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U cbs -d cbs"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
     strategy:
       fail-fast: false
       matrix:
@@ -35,9 +49,47 @@ jobs:
         flake8 backend --count --select=E9,F63,F7,F82 --show-source --statistics
         # exit-zero treats all errors as warnings. The GitHub editor is 127 chars wide
         flake8 backend --count --exit-zero --max-complexity=10 --max-line-length=127 --statistics
+    - name: Create test database schema
+      working-directory: backend
+      env:
+        PYTHONPATH: ${{ github.workspace }}/backend
+        DATABASE_URL: postgresql+asyncpg://cbs:cbs@localhost:5432/cbs
+        DATABASE_SYNC_URL: postgresql+psycopg://cbs:cbs@localhost:5432/cbs
+      run: |
+        python - <<'PY'
+        from sqlalchemy import create_engine
+        from app.main import app  # noqa: F401 - imports all models
+        from app.core.config import settings
+        from app.db.base import Base
+        from app.db.models.identity import InstitutionType
+        from sqlalchemy.orm import Session
+
+        engine = create_engine(settings.DATABASE_SYNC_URL)
+        Base.metadata.create_all(engine)
+        with Session(engine) as session:
+            for code, name in (
+                ("PRIMARY", "Primary"),
+                ("SECONDARY", "Secondary"),
+                ("TECHNICAL", "Technical"),
+                ("HIGHER_EDUCATION", "Higher Education"),
+                ("UNIVERSITY", "University"),
+            ):
+                if session.query(InstitutionType).filter_by(code=code).first() is None:
+                    session.add(InstitutionType(code=code, name=name, status="ACTIVE"))
+            session.commit()
+        engine.dispose()
+        PY
     - name: Test with pytest
       working-directory: backend
       env:
         PYTHONPATH: ${{ github.workspace }}/backend
+        DATABASE_URL: postgresql+asyncpg://cbs:cbs@localhost:5432/cbs
+        DATABASE_SYNC_URL: postgresql+psycopg://cbs:cbs@localhost:5432/cbs
+        SMTP_HOST: smtp.test.invalid
+        SMTP_USERNAME: test-user
+        SMTP_PASSWORD: test-password
+        SMTP_FROM_EMAIL: noreply@test.invalid
+        PLATFORM_TEST_EMAIL: platform.test@example.com
+        PLATFORM_TEST_PASSWORD: TestPass1234
       run: |
         pytest
