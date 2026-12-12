@@ -307,7 +307,7 @@ jobs:
           COMPOSE=(docker compose --env-file "$APP_DIR/deploy.env" -f "$APP_DIR/docker-compose.prod.yml")
 
           echo "Pulling third-party images..."
-          "${COMPOSE[@]}" pull postgres redis minio
+          "${COMPOSE[@]}" pull postgres minio
 
           echo "Running database migrations..."
           "${COMPOSE[@]}" run --rm api alembic upgrade head
