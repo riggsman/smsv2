@@ -138,7 +138,7 @@ export default function PlatformInvitationsPage() {
     };
     const revoke = async (invitation) => {
         if (!window.confirm(language === "FR"
-            ? `Revoquer l'invitation pour ${invitation.school_name} ?`
+            ? `Révoquer l'invitation pour ${invitation.school_name} ?`
             : `Revoke the invitation for ${invitation.school_name}?`)) {
             return;
         }
