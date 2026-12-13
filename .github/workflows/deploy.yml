@@ -7,7 +7,7 @@ name: CI/CD Pipeline - Test, Build, and Deploy
 #   MINIO_ROOT_USER     MinIO access key
 #   MINIO_ROOT_PASSWORD MinIO secret key
 # Optional repository variable:
-#   WEB_PORT            Host port for the frontend (defaults to 80)
+#   WEB_PORT            Loopback port the frontend binds to (defaults to 3000)
 
 on:
   push:
@@ -202,7 +202,7 @@ jobs:
               if not os.environ.get(name):
                   raise SystemExit(f"{name} repository secret is required")
 
-          port = os.environ.get("WEB_PORT", "80")
+          port = os.environ.get("WEB_PORT", "3000")
           if not port.isdecimal() or not 1 <= int(port) <= 65535:
               raise SystemExit("WEB_PORT must be a valid TCP port")
 

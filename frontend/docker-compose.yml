@@ -3,6 +3,10 @@
 # VPS, so no build happens here. nginx in the container proxies /api/ and
 # /socket.io/ to the API container (smsv2-api:8100) on platform_network.
 # Start the backend stack first so the API exists on that network.
+#
+# The container binds to loopback only; a host nginx on :80/:443 reverse
+# proxies to ${WEB_PORT} (default 3000) so it can terminate TLS and share
+# the host port with other sites.
 
 name: smsv2-frontend
 
@@ -11,7 +15,7 @@ services:
     image: smsv2-web:${DEPLOY_TAG:-latest}
     container_name: smsv2-web
     ports:
-      - "${WEB_PORT:-80}:80"
+      - "127.0.0.1:${WEB_PORT:-3000}:80"
     restart: unless-stopped
     networks:
       - platform_network
