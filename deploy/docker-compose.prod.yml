@@ -32,7 +32,7 @@ services:
   # via REDIS_HOST:REDIS_PORT.
 
   minio:
-    image: quay.io/minio/minio:latest
+    image: quay.io/minio/aistor/minio:latest
     command: server /data --console-address ":9001"
     restart: unless-stopped
     environment:
