@@ -309,8 +309,8 @@ jobs:
           echo "Pulling third-party images..."
           "${COMPOSE[@]}" pull postgres minio
 
-          echo "Running database migrations..."
-          "${COMPOSE[@]}" run --rm api alembic upgrade head
+          echo "Bootstrapping database (create from models on fresh DB, else migrate)..."
+          "${COMPOSE[@]}" run --rm api python -m app.db.bootstrap
 
           echo "Starting the smsv2 stack..."
           "${COMPOSE[@]}" up -d --wait --wait-timeout 180

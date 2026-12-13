@@ -1,0 +1,76 @@
+"""Database bootstrap for deployments.
+
+- Fresh database (no tables): create every table from the SQLAlchemy models,
+  then stamp the Alembic head so later migrations are applied on top.
+  Migrations are NOT replayed on a fresh database, because the historical
+  revision chain creates tables out of dependency order.
+- Existing database with an alembic_version table: run `alembic upgrade head`.
+- Existing tables without alembic_version: refuse to continue. Inspect the
+  schema and stamp it manually, so nothing is silently skipped.
+
+Usage (inside the api container):
+    python -m app.db.bootstrap
+"""
+
+from __future__ import annotations
+
+import sys
+from pathlib import Path
+
+from alembic import command
+from alembic.config import Config
+from sqlalchemy import create_engine, inspect
+
+from app.core.config import settings
+from app.db.base import Base
+
+BACKEND_DIR = Path(__file__).resolve().parents[2]
+
+
+def _alembic_config() -> Config:
+    cfg = Config(str(BACKEND_DIR / "alembic.ini"))
+    cfg.set_main_option("script_location", str(BACKEND_DIR / "alembic"))
+    cfg.set_main_option("sqlalchemy.url", settings.DATABASE_SYNC_URL)
+    return cfg
+
+
+def main() -> int:
+    engine = create_engine(settings.DATABASE_SYNC_URL)
+    try:
+        table_names = set(inspect(engine).get_table_names())
+    finally:
+        engine.dispose()
+
+    cfg = _alembic_config()
+
+    if "alembic_version" in table_names:
+        print("Existing database detected; running alembic upgrade head.")
+        command.upgrade(cfg, "head")
+        return 0
+
+    if table_names:
+        print(
+            "Database has tables but no alembic_version table. Refusing to continue.\n"
+            "Inspect the schema, then stamp it manually with: alembic stamp <revision>",
+            file=sys.stderr,
+        )
+        return 1
+
+    print("Fresh database detected; creating tables from models.")
+    # Import every model module so Base.metadata is complete.
+    import app.db.models  # noqa: F401
+
+    engine = create_engine(settings.DATABASE_SYNC_URL)
+    try:
+        Base.metadata.create_all(engine)
+    finally:
+        engine.dispose()
+
+    print("Stamping alembic head.")
+    command.stamp(cfg, "head")
+    print("Database bootstrap complete.")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
