@@ -1,4 +1,9 @@
-"""Tenant timetable slots, plus platform create and update for one institution."""
+"""Tenant timetable slots.
+
+Platform administrators never create or edit lessons. They only switch the
+``timetable`` feature on or off per institution through
+``PUT /platform/institutions/{school_id}/features/timetable``.
+"""
 
 from typing import Optional
 
@@ -12,10 +17,8 @@ from app.core.security import get_current_user
 from app.core.tenant import get_tenant_context
 from app.db.models.academic_structure import Class, Stream, Subject
 from app.db.models.attendance import Timetable, TimetableSlotSwap
-from app.db.models.identity import School, Teacher, User
+from app.db.models.identity import Teacher, User
 from app.db.models.notifications import InAppNotification
-from app.modules.access.academic_year import read_school_academic_year
-from app.modules.audit.service import record_academic_audit
 from app.modules.timetable.service import (
     SLOT_ADMINS,
     SLOT_VIEWERS,
@@ -31,7 +34,6 @@ from app.modules.timetable.service import (
 )
 
 router = APIRouter()
-platform_router = APIRouter()
 
 
 class SlotCreateRequest(BaseModel):
@@ -45,17 +47,6 @@ class SlotCreateRequest(BaseModel):
     teacher_id: Optional[int] = None
     phone: Optional[str] = None
     contract_number: Optional[str] = None
-
-
-class PlatformSlotRequest(BaseModel):
-    academic_year: str = Field(min_length=4, max_length=20)
-    day: int = Field(ge=1, le=7)
-    start_time: str
-    end_time: str
-    class_id: int
-    stream_id: int
-    subject_id: int
-    teacher_id: int
 
 
 class SwapCreateRequest(BaseModel):
@@ -345,168 +336,3 @@ async def list_in_app_notifications(
         {"id": row.id, "title": row.title, "body": row.body, "event_type": row.event_type, "created_at": row.created_at.isoformat()}
         for row in rows
     ]
-
-
-def _require_platform_admin(current_user: dict) -> None:
-    if current_user.get("user_type") != "PLATFORM" or current_user.get("role") not in (
-        "SUPER_ADMIN",
-        "PLATFORM_ADMIN",
-    ):
-        raise HTTPException(status_code=403, detail="Platform administrator access required")
-
-
-async def _platform_school(db: AsyncSession, school_id: int) -> School:
-    school = await db.get(School, school_id)
-    if school is None:
-        raise HTTPException(status_code=404, detail="Institution not found")
-    return school
-
-
-async def _apply_slot(
-    db: AsyncSession,
-    school_id: int,
-    payload: PlatformSlotRequest,
-    existing: Optional[Timetable],
-    user_id: int,
-) -> dict:
-    await _owned(db, school_id, Class, payload.class_id, "Class")
-    await _owned(db, school_id, Stream, payload.stream_id, "Stream")
-    await _owned(db, school_id, Subject, payload.subject_id, "Subject")
-    teacher = await db.get(Teacher, payload.teacher_id)
-    if teacher is None or teacher.school_id != school_id:
-        raise HTTPException(status_code=404, detail="Teacher not found in this institution")
-    start = stamp(parse_clock(payload.start_time))
-    end = stamp(parse_clock(payload.end_time))
-    year = payload.academic_year.strip()
-    await assert_no_overlap(
-        db,
-        school_id=school_id,
-        academic_year=year,
-        day=payload.day,
-        start=start,
-        end=end,
-        class_id=payload.class_id,
-        stream_id=payload.stream_id,
-        teacher_id=teacher.id,
-        ignore_ids={existing.id} if existing is not None else None,
-    )
-    created = existing is None
-    row = existing or Timetable(school_id=school_id, classroom_id=None, swapped=False)
-    before = None if created else {
-        "academic_year": row.academic_year,
-        "day": row.day,
-        "class_id": row.class_id,
-        "stream_id": row.stream_id,
-        "subject_id": row.subject_id,
-        "teacher_id": row.teacher_id,
-    }
-    row.academic_year = year
-    row.day = payload.day
-    row.period = start.hour * 60 + start.minute
-    row.start = start
-    row.end = end
-    row.class_id = payload.class_id
-    row.stream_id = payload.stream_id
-    row.subject_id = payload.subject_id
-    if not created and row.teacher_id != teacher.id:
-        row.swapped = False
-    row.teacher_id = teacher.id
-    if created:
-        db.add(row)
-    await db.flush()
-    record_academic_audit(
-        db,
-        school_id=school_id,
-        user_id=user_id,
-        action="TIMETABLE_SLOT_CREATE" if created else "TIMETABLE_SLOT_UPDATE",
-        entity="timetable",
-        entity_id=str(row.id),
-        academic_year=year,
-        old_value=before,
-        new_value={
-            "day": payload.day,
-            "start": payload.start_time,
-            "end": payload.end_time,
-            "class_id": payload.class_id,
-            "stream_id": payload.stream_id,
-            "subject_id": payload.subject_id,
-            "teacher_id": teacher.id,
-        },
-    )
-    await db.commit()
-    await db.refresh(row)
-    return (await describe_slots(db, school_id, [row]))[0]
-
-
-@platform_router.get("/institutions/{school_id}/timetable/options")
-async def platform_timetable_options(
-    school_id: int,
-    db: AsyncSession = Depends(get_db),
-    current_user: dict = Depends(get_current_user),
-):
-    _require_platform_admin(current_user)
-    await _platform_school(db, school_id)
-    classes = (await db.scalars(select(Class).where(Class.school_id == school_id).order_by(Class.name))).all()
-    streams = (await db.scalars(select(Stream).where(Stream.school_id == school_id).order_by(Stream.name))).all()
-    subjects = (await db.scalars(select(Subject).where(Subject.school_id == school_id).order_by(Subject.name))).all()
-    teachers = (await db.scalars(select(Teacher).where(Teacher.school_id == school_id))).all()
-    users = {
-        user.id: user.name
-        for user in (
-            await db.scalars(select(User).where(User.id.in_([item.user_id for item in teachers] or [0])))
-        ).all()
-    }
-    return {
-        "academic_year": await read_school_academic_year(db, school_id),
-        "classes": [{"id": item.id, "name": item.name} for item in classes],
-        "streams": [{"id": item.id, "name": item.name} for item in streams],
-        "subjects": [{"id": item.id, "name": item.name} for item in subjects],
-        "teachers": [
-            {"id": item.id, "name": users.get(item.user_id) or f"Teacher {item.id}"}
-            for item in sorted(teachers, key=lambda item: users.get(item.user_id) or "")
-        ],
-    }
-
-
-@platform_router.get("/institutions/{school_id}/timetable")
-async def platform_list_slots(
-    school_id: int,
-    db: AsyncSession = Depends(get_db),
-    current_user: dict = Depends(get_current_user),
-    academic_year: Optional[str] = Query(None),
-):
-    _require_platform_admin(current_user)
-    await _platform_school(db, school_id)
-    stmt = select(Timetable).where(Timetable.school_id == school_id)
-    if academic_year:
-        stmt = stmt.where(Timetable.academic_year == academic_year.strip())
-    stmt = stmt.order_by(Timetable.day, Timetable.start)
-    return await describe_slots(db, school_id, (await db.scalars(stmt)).all())
-
-
-@platform_router.post("/institutions/{school_id}/timetable", status_code=201)
-async def platform_create_slot(
-    school_id: int,
-    payload: PlatformSlotRequest,
-    db: AsyncSession = Depends(get_db),
-    current_user: dict = Depends(get_current_user),
-):
-    _require_platform_admin(current_user)
-    await _platform_school(db, school_id)
-    return await _apply_slot(db, school_id, payload, None, int(current_user["user_id"]))
-
-
-@platform_router.patch("/institutions/{school_id}/timetable/{slot_id}")
-async def platform_update_slot(
-    school_id: int,
-    slot_id: int,
-    payload: PlatformSlotRequest,
-    db: AsyncSession = Depends(get_db),
-    current_user: dict = Depends(get_current_user),
-):
-    _require_platform_admin(current_user)
-    await _platform_school(db, school_id)
-    row = await db.get(Timetable, slot_id)
-    if row is None or row.school_id != school_id:
-        raise HTTPException(status_code=404, detail="Timetable lesson not found")
-    return await _apply_slot(db, school_id, payload, row, int(current_user["user_id"]))

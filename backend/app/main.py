@@ -60,7 +60,6 @@ from app.modules.parent_portal import router as parent_portal_router
 from app.modules.family_portal import router as family_portal_router
 from app.modules.notes.router import router as notes_router
 from app.modules.exports.router import router as exports_router
-from app.modules.timetable.router import platform_router as platform_timetable_router
 from app.modules.timetable.router import router as timetable_router
 from app.modules.reports import router as reports_router
 from app.modules.university import router as university_router
@@ -215,7 +214,6 @@ def create_app() -> FastAPI:
     app.include_router(notes_router, prefix="/api/v1/notes", tags=["Class notes"])
     app.include_router(exports_router, prefix="/api/v1/exports", tags=["Exports"])
     app.include_router(timetable_router, prefix="/api/v1/timetable", tags=["Timetable"])
-    app.include_router(platform_timetable_router, prefix="/api/v1/platform", tags=["Platform Timetable"])
     app.include_router(reports_router, prefix="/api/v1/reports", tags=["Reports"])
     app.include_router(university_router, prefix="/api/v1/university", tags=["University"])
     app.include_router(audit_router, prefix="/api/v1/audit", tags=["Audit"])

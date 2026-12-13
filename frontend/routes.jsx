@@ -43,7 +43,6 @@ const PlatformRolesPage = lazy(() => import("@/app/(app)/platform/roles/page.jsx
 const SchoolPage = lazy(() => import("@/app/(app)/platform/schools/[id]/page.jsx"));
 const SchoolsPage = lazy(() => import("@/app/(app)/platform/schools/page.jsx"));
 const PlatformTimetablesPage = lazy(() => import("@/app/(app)/platform/timetables/page.jsx"));
-const PlatformTimetablePage = lazy(() => import("@/app/(app)/platform/schools/[id]/timetable/page.jsx"));
 const PlatformSubscriptionsPage = lazy(() => import("@/app/(app)/platform/subscriptions/page.jsx"));
 const ApprovalsPage = lazy(() => import("@/app/(app)/principal/approvals/page.jsx"));
 const PromotionPage = lazy(() => import("@/app/(app)/promotion/page.jsx"));
@@ -142,7 +141,7 @@ export default function AppRoutes() {
           <Route path="/platform/roles" element={<PlatformRolesPage />} />
           <Route path="/platform/schools" element={<SchoolsPage />} />
           <Route path="/platform/schools/:id" element={<SchoolPage />} />
-          <Route path="/platform/schools/:id/timetable" element={<PlatformTimetablePage />} />
+          <Route path="/platform/schools/:id/timetable" element={<PlatformTimetablesPage />} />
           <Route path="/platform/timetables" element={<PlatformTimetablesPage />} />
           <Route path="/platform/subscriptions" element={<PlatformSubscriptionsPage />} />
           <Route path="/principal/approvals" element={<ApprovalsPage />} />
