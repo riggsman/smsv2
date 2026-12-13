@@ -178,7 +178,7 @@ jobs:
           POSTGRES_PASSWORD: ${{ secrets.POSTGRES_PASSWORD }}
           MINIO_ROOT_USER: ${{ secrets.MINIO_ROOT_USER }}
           MINIO_ROOT_PASSWORD: ${{ secrets.MINIO_ROOT_PASSWORD }}
-          WEB_PORT: ${{ vars.WEB_PORT || '80' }}
+          WEB_PORT: ${{ vars.WEB_PORT || '3000' }}
         run: |
           set -euo pipefail
           mkdir -p deploy/payload
@@ -205,6 +205,11 @@ jobs:
           port = os.environ.get("WEB_PORT", "3000")
           if not port.isdecimal() or not 1 <= int(port) <= 65535:
               raise SystemExit("WEB_PORT must be a valid TCP port")
+          if int(port) == 80:
+              raise SystemExit(
+                  "WEB_PORT cannot be 80: the host nginx owns port 80. "
+                  "Use 3000 (or another free loopback port)."
+              )
 
           payload = Path("deploy/payload")
           (payload / "backend.env").write_text(
