@@ -53,6 +53,7 @@ services:
   api:
     image: smsv2-api:${DEPLOY_TAG:-latest}
     container_name: smsv2-api
+    command: ["sh", "-c", "python -m app.db.bootstrap && exec uvicorn app.main:app --host 0.0.0.0 --port 8100"]
     restart: unless-stopped
     env_file:
       - ./backend.env

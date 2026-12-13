@@ -7,6 +7,10 @@
 - Existing database with an alembic_version table: run `alembic upgrade head`.
 - Existing tables without alembic_version: refuse to continue. Inspect the
   schema and stamp it manually, so nothing is silently skipped.
+- After the schema is ready, apply the idempotent platform reference seed
+  (`backend/seed/reference_data.sql`) so a fresh install has institutions,
+  modules, features, policies, roles, permissions, class forms/sections, the
+  GCE course catalog, and the legacy subscription plan.
 
 Usage (inside the api container):
     python -m app.db.bootstrap
@@ -34,6 +38,13 @@ def _alembic_config() -> Config:
     return cfg
 
 
+def _apply_reference_seed() -> None:
+    from app.db.seed import seed_reference
+
+    print("Applying platform reference seed (idempotent).")
+    seed_reference()
+
+
 def main() -> int:
     engine = create_engine(settings.DATABASE_SYNC_URL)
     try:
@@ -46,6 +57,7 @@ def main() -> int:
     if "alembic_version" in table_names:
         print("Existing database detected; running alembic upgrade head.")
         command.upgrade(cfg, "head")
+        _apply_reference_seed()
         return 0
 
     if table_names:
@@ -68,6 +80,7 @@ def main() -> int:
 
     print("Stamping alembic head.")
     command.stamp(cfg, "head")
+    _apply_reference_seed()
     print("Database bootstrap complete.")
     return 0
 
