@@ -308,10 +308,12 @@ jobs:
           # Backend stack: compose file, runtime secrets, deploy tag.
           install -m 600 "$STAGE/payload/backend.env" "$BACKEND_DIR/backend.env"
           install -m 600 "$STAGE/payload/deploy.env" "$BACKEND_DIR/deploy.env"
+          install -m 600 "$STAGE/payload/deploy.env" "$BACKEND_DIR/.env"
           install -m 644 "$STAGE/payload/backend/docker-compose.yml" "$BACKEND_DIR/docker-compose.yml"
 
           # Frontend stack: compose file and deploy tag (WEB_PORT, DEPLOY_TAG).
           install -m 600 "$STAGE/payload/deploy.env" "$FRONTEND_DIR/deploy.env"
+          install -m 600 "$STAGE/payload/deploy.env" "$FRONTEND_DIR/.env"
           install -m 644 "$STAGE/payload/frontend/docker-compose.yml" "$FRONTEND_DIR/docker-compose.yml"
 
           echo "Loading smsv2 images..."
