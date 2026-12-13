@@ -300,6 +300,7 @@ jobs:
             "$SSH_USER@$SSH_HOST" 'bash -s' <<'REMOTE'
           set -euo pipefail
           APP_DIR=/opt/sms
+          DEPLOY_OWNER=rigobert
           STAGE=/tmp/smsv2-deploy/deploy
           BACKEND_DIR="$APP_DIR/backend"
           FRONTEND_DIR="$APP_DIR/frontend"
@@ -315,6 +316,12 @@ jobs:
           install -m 600 "$STAGE/payload/deploy.env" "$FRONTEND_DIR/deploy.env"
           install -m 600 "$STAGE/payload/deploy.env" "$FRONTEND_DIR/.env"
           install -m 644 "$STAGE/payload/frontend/docker-compose.yml" "$FRONTEND_DIR/docker-compose.yml"
+
+          # The deploy connects as root, so hand the folders to the operator
+          # account (DEPLOY_OWNER) to keep manual docker compose usable.
+          if id "$DEPLOY_OWNER" >/dev/null 2>&1; then
+            chown -R "$DEPLOY_OWNER":"$DEPLOY_OWNER" "$BACKEND_DIR" "$FRONTEND_DIR"
+          fi
 
           echo "Loading smsv2 images..."
           docker load -i "$STAGE/smsv2-images.tar.gz"
