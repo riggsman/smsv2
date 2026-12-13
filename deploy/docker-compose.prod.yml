@@ -3,6 +3,9 @@ name: smsv2
 x-backend-environment: &backend-environment
   DEBUG: "false"
   DOCS_ENABLED: "false"
+  # Public address of the web app. Links in emails (invitations, login) are
+  # built from it, so it must never fall back to the localhost default.
+  FRONTEND_URL: ${FRONTEND_URL:-https://www.edspace.riggsmantechnologies.com}
   DATABASE_URL: postgresql+asyncpg://cbs:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}@postgres:5432/cbs
   DATABASE_SYNC_URL: postgresql+psycopg://cbs:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}@postgres:5432/cbs
   REDIS_URL: redis://${REDIS_HOST:-platform-redis}:${REDIS_PORT:-6379}/0

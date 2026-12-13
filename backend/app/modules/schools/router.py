@@ -158,7 +158,7 @@ async def activate_school(
                     "variables": {
                         "schoolName": obj.name,
                         "adminName": admin.name if admin else "Administrator",
-                        "loginUrl": f"{settings.FRONTEND_URL}/login",
+                        "loginUrl": f"{settings.FRONTEND_URL.rstrip('/')}/login",
                         "status": "ACTIVE",
                     },
                     "mode": "broadcast",

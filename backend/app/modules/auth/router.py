@@ -283,7 +283,7 @@ async def register(payload: RegisterRequest, db: AsyncSession = Depends(get_db))
                     "variables": {
                         "schoolName": school_name,
                         "adminName": admin_name,
-                        "loginUrl": f"{settings.FRONTEND_URL}/login",
+                        "loginUrl": f"{settings.FRONTEND_URL.rstrip('/')}/login",
                     },
                     "mode": "broadcast",
                 })
