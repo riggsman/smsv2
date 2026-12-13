@@ -10,11 +10,10 @@ Run inside the api container from /app (the Dockerfile WORKDIR):
         --admin-email admin@school.com --admin-password '...'
     python -m app.db.seed status
 
-`reference` recreates the platform data that normally arrives through Alembic
-data migrations. Those migrations are replayed with schema operations disabled
-because bootstrap builds the schema from the SQLAlchemy models and then stamps
-the head revision, so the migration chain is never executed on a fresh database.
-Keeping the seed definitions in the migrations avoids duplicating them here.
+`reference` applies `backend/seed/reference_data.sql`, the same generated,
+idempotent platform snapshot the CI test job loads after building the schema
+from the models. It has no tenant, user, or school rows; `platform-admin` and
+`school` create those.
 
 Credentials and school details can also come from the environment:
     SEED_PLATFORM_ADMIN_EMAIL / SEED_PLATFORM_ADMIN_PASSWORD / SEED_PLATFORM_ADMIN_NAME
@@ -27,17 +26,14 @@ Credentials and school details can also come from the environment:
 from __future__ import annotations
 
 import argparse
-import importlib.util
 import os
 import sys
 from pathlib import Path
-from types import ModuleType
 from typing import Optional
 
-from alembic.migration import MigrationContext
-from alembic.operations import Operations
+import psycopg
 from sqlalchemy import create_engine, select, text
-from sqlalchemy.engine import Connection, Engine
+from sqlalchemy.engine import Engine
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
@@ -51,40 +47,9 @@ from app.db.models.identity import (
 )
 
 BACKEND_DIR = Path(__file__).resolve().parents[2]
-VERSIONS_DIR = BACKEND_DIR / "alembic" / "versions"
+REFERENCE_SQL = BACKEND_DIR / "seed" / "reference_data.sql"
 SEED_HISTORY_TABLE = "seed_history"
-
-SEEDS = [
-    "c9d3e4f5a6b7_phase1_institutions",
-    "e2f5a6b7c8d9_phase2_access",
-    "f3a6b7c8d9e0_phase2_role_backfill",
-    "a4b5c6d7e8f9_phase2_navigation_seed",
-    "cd9ac066fd39_add_proprietor_role",
-    "b1c2d3e4f5a6_add_vice_principal_role",
-    "c2d3e4f5a6b7_add_class_sections",
-    "e4f5a6b7c8d9_add_class_forms",
-    "f5a6b7c8d9e1_teacher_notes",
-    "b2c3d4e5f6a7_gce_course_catalog",
-    "e3f4a5b6c7d8_subscriptions",
-]
-
-_KEEP_OPERATIONS = {
-    "execute",
-    "bulk_insert",
-    "get_bind",
-    "invoke",
-    "f",
-    "inline_literal",
-    "run_async",
-}
-_DDL_PREFIXES = (
-    "create_",
-    "drop_",
-    "alter_",
-    "rename_",
-    "add_",
-    "batch_alter_table",
-)
+REFERENCE_KEY = REFERENCE_SQL.name
 
 
 def _env(*names: str, default: Optional[str] = None) -> Optional[str]:
@@ -95,67 +60,42 @@ def _env(*names: str, default: Optional[str] = None) -> Optional[str]:
     return default
 
 
-def _load_migration(name: str) -> ModuleType:
-    path = VERSIONS_DIR / f"{name}.py"
-    if not path.exists():
-        raise SystemExit(f"Migration file not found: {path}")
-    spec = importlib.util.spec_from_file_location(f"_sms_seed_{name}", path)
-    if spec is None or spec.loader is None:
-        raise SystemExit(f"Could not load migration: {path}")
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
+def _dsn() -> str:
+    return settings.DATABASE_SYNC_URL.replace("+psycopg", "")
 
 
-def _skip_operation(*_args, **_kwargs) -> None:
-    return None
-
-
-def _apply_migration(connection: Connection, module: ModuleType) -> None:
-    """Run a migration's data statements while ignoring its schema statements."""
-    operations = Operations(MigrationContext.configure(connection))
-    for attribute in dir(operations):
-        if attribute.startswith("_") or attribute in _KEEP_OPERATIONS:
-            continue
-        if attribute.startswith(_DDL_PREFIXES):
-            setattr(operations, attribute, _skip_operation)
-    operations._install_proxy()
-    try:
-        module.upgrade()
-    finally:
-        operations._remove_proxy()
-
-
-def seed_reference(engine: Engine, force: bool = False) -> None:
-    with engine.begin() as connection:
+def seed_reference(force: bool = False) -> None:
+    if not REFERENCE_SQL.exists():
+        raise SystemExit(f"Reference seed not found: {REFERENCE_SQL}")
+    sql = REFERENCE_SQL.read_text(encoding="utf-8")
+    with psycopg.connect(_dsn(), autocommit=False) as connection:
         connection.execute(
-            text(
-                f"""
-                CREATE TABLE IF NOT EXISTS {SEED_HISTORY_TABLE} (
-                    key VARCHAR(200) PRIMARY KEY,
-                    applied_at TIMESTAMPTZ NOT NULL DEFAULT now()
-                )
-                """
+            f"""
+            CREATE TABLE IF NOT EXISTS {SEED_HISTORY_TABLE} (
+                key VARCHAR(200) PRIMARY KEY,
+                applied_at TIMESTAMPTZ NOT NULL DEFAULT now()
             )
+            """
         )
-        applied = set(
-            connection.execute(text(f"SELECT key FROM {SEED_HISTORY_TABLE}"))
-            .scalars()
-            .all()
+        applied = {
+            row[0]
+            for row in connection.execute(
+                f"SELECT key FROM {SEED_HISTORY_TABLE}"
+            )
+        }
+        if REFERENCE_KEY in applied and not force:
+            print(f"  skip   {REFERENCE_KEY} (already applied; use --force to re-run)")
+            return
+        print(f"  apply  {REFERENCE_KEY}")
+        connection.execute(sql)
+        connection.execute(
+            f"""
+            INSERT INTO {SEED_HISTORY_TABLE} (key) VALUES (%s)
+            ON CONFLICT DO NOTHING
+            """,
+            (REFERENCE_KEY,),
         )
-        for name in SEEDS:
-            if name in applied and not force:
-                print(f"  skip   {name}")
-                continue
-            print(f"  apply  {name}")
-            with connection.begin_nested():
-                _apply_migration(connection, _load_migration(name))
-                connection.execute(
-                    text(
-                        f"INSERT INTO {SEED_HISTORY_TABLE} (key) VALUES (:key)"
-                    ),
-                    {"key": name},
-                )
+        connection.commit()
 
 
 def _institution_type(session: Session, code: str) -> InstitutionType:
@@ -284,9 +224,7 @@ def create_school_admin(
             )
         )
         if existing_role is None:
-            session.add(
-                UserRole(membership_id=membership.id, role_id=role.id)
-            )
+            session.add(UserRole(membership_id=membership.id, role_id=role.id))
             session.flush()
 
     session.commit()
@@ -305,11 +243,11 @@ def _engine() -> Engine:
     return create_engine(settings.DATABASE_SYNC_URL)
 
 
-def _cmd_reference(engine: Engine, args: argparse.Namespace) -> None:
+def _cmd_reference(args: argparse.Namespace) -> None:
     if not args.no_bootstrap:
         _run_bootstrap()
     print("Seeding platform reference data:")
-    seed_reference(engine, force=args.force)
+    seed_reference(force=args.force)
     print("Reference data ready.")
 
 
@@ -367,7 +305,7 @@ def _cmd_school(engine: Engine, args: argparse.Namespace) -> None:
 
 def _cmd_all(engine: Engine, args: argparse.Namespace) -> None:
     _require_school_credentials(args)
-    _cmd_reference(engine, args)
+    _cmd_reference(args)
     _cmd_school(engine, args)
 
 
@@ -377,7 +315,10 @@ def _cmd_status(engine: Engine) -> None:
         "modules",
         "features",
         "permissions",
+        "platform_feature_policies",
+        "platform_permission_policies",
         "roles",
+        "role_permissions",
         "class_forms",
         "class_sections",
         "gce_courses",
@@ -386,20 +327,26 @@ def _cmd_status(engine: Engine) -> None:
         "schools",
     ]
     with engine.connect() as connection:
-        print(f"{'table':<24}{'rows':>8}")
+        print(f"{'table':<30}{'rows':>8}")
         for table in tables:
             try:
-                count = connection.execute(text(f"SELECT count(*) FROM {table}")).scalar_one()
+                count = connection.execute(
+                    text(f"SELECT count(*) FROM {table}")
+                ).scalar_one()
             except Exception:
                 count = "missing"
-            print(f"{table:<24}{count:>8}")
+            print(f"{table:<30}{count:>8}")
         try:
-            applied = connection.execute(
-                text(f"SELECT key FROM {SEED_HISTORY_TABLE} ORDER BY key")
-            ).scalars().all()
+            applied = (
+                connection.execute(
+                    text(f"SELECT key FROM {SEED_HISTORY_TABLE} ORDER BY key")
+                )
+                .scalars()
+                .all()
+            )
         except Exception:
             applied = []
-        print("\nSeeded migrations:")
+        print("\nApplied seeds:")
         for key in applied:
             print(f"  {key}")
         if not applied:
@@ -416,7 +363,9 @@ def _build_parser() -> argparse.ArgumentParser:
         choices=["reference", "platform-admin", "school", "all", "status", "list"],
         help="Action to perform.",
     )
-    parser.add_argument("--force", action="store_true", help="Replay reference migrations.")
+    parser.add_argument(
+        "--force", action="store_true", help="Re-apply the reference SQL."
+    )
     parser.add_argument(
         "--no-bootstrap",
         action="store_true",
@@ -465,14 +414,13 @@ def main(argv: Optional[list[str]] = None) -> int:
     args = parser.parse_args(argv)
 
     if args.command == "list":
-        for name in SEEDS:
-            print(name)
+        print(REFERENCE_SQL)
         return 0
 
     engine = _engine()
     try:
         if args.command == "reference":
-            _cmd_reference(engine, args)
+            _cmd_reference(args)
         elif args.command == "platform-admin":
             _cmd_platform_admin(engine, args)
         elif args.command == "school":
