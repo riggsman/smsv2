@@ -31,8 +31,10 @@ services:
       timeout: 5s
       retries: 5
 
-  # Redis is not managed by this stack. It runs on the VPS host and is reached
-  # via REDIS_HOST:REDIS_PORT.
+  # Redis is not managed by this stack. It runs as ``platform-redis`` on the
+  # external ``platform_network`` and is reached by service name. The api and
+  # celery-worker commands wait for it with app.core.wait_for_redis, because
+  # compose cannot declare depends_on across projects.
 
   minio:
     image: quay.io/minio/aistor/minio:latest
@@ -53,7 +55,7 @@ services:
   api:
     image: smsv2-api:${DEPLOY_TAG:-latest}
     container_name: smsv2-api
-    command: ["sh", "-c", "python -m app.db.bootstrap && exec uvicorn app.main:app --host 0.0.0.0 --port 8100"]
+    command: ["sh", "-c", "python -m app.core.wait_for_redis && python -m app.db.bootstrap && exec uvicorn app.main:app --host 0.0.0.0 --port 8100"]
     restart: unless-stopped
     env_file:
       - ./backend.env
@@ -85,7 +87,7 @@ services:
     image: smsv2-api:${DEPLOY_TAG:-latest}
     container_name: smsv2-celery-worker
     restart: unless-stopped
-    command: celery -A app.core.celery_app worker --loglevel=info
+    command: ["sh", "-c", "python -m app.core.wait_for_redis && exec celery -A app.core.celery_app worker --loglevel=info"]
     env_file:
       - ./backend.env
     environment: *backend-environment

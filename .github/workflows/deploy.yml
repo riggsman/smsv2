@@ -348,11 +348,11 @@ jobs:
           (cd "$BACKEND_DIR" && "${BACKEND[@]}" run --rm api python -m app.db.bootstrap)
 
           echo "Starting the backend stack..."
-          (cd "$BACKEND_DIR" && "${BACKEND[@]}" up -d --wait --wait-timeout 180)
+          (cd "$BACKEND_DIR" && "${BACKEND[@]}" up -d --wait --wait-timeout 180 --force-recreate api celery-worker)
           (cd "$BACKEND_DIR" && "${BACKEND[@]}" ps)
 
           echo "Starting the frontend stack..."
-          (cd "$FRONTEND_DIR" && "${FRONTEND[@]}" up -d --wait --wait-timeout 120)
+          (cd "$FRONTEND_DIR" && "${FRONTEND[@]}" up -d --wait --wait-timeout 120 --force-recreate web)
           (cd "$FRONTEND_DIR" && "${FRONTEND[@]}" ps)
 
           WEB_PORT="$(grep '^WEB_PORT=' "$FRONTEND_DIR/deploy.env" | cut -d= -f2)"
