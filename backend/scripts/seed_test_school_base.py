@@ -8,11 +8,24 @@ students, the class list, stream A, the GCE subject catalogue and two active
 This script creates it, idempotently, with the fixed IDs those scripts use:
 
     school 5 "Test School"        users 3490 principal, 3491 teacher,
-                                   3492 bursar, 3493/3494 students
+                                   3492 bursar, 3493/3494 students,
+                                   3495 owner, 3496 vice principal,
+                                   3497 parent
     teacher 726                   students 626 / 1016
+    parent links                  parent 3497 -> students 626 / 1016
     classes Form 1, FORM 2, Upper Sixth, stream A
     GCE-O subjects 0510/0530/0545/0555/0560/0565/0570/0585
     GCE-A subjects 0715/0765/0780
+
+The demo credentials match README.md:
+
+    owner@edusphere.local / Owner#2026
+    principal@edusphere.local / Principal#2026
+    vice@edusphere.local / Vice#2026
+    bursar@edusphere.local / Bursar#2026
+    teacher@edusphere.local / Teacher#2026
+    student@edusphere.local / Student#2026
+    parent@edusphere.local / Parent#2026
 
 Run inside the api container from /app:
 
@@ -22,8 +35,9 @@ Or run the whole demonstration data set in order:
 
     python seeder.py demo
 
-Credentials can be overridden with SEED_TEST_SCHOOL_PASSWORD and the matching
-SEED_TEST_SCHOOL_*_EMAIL variables.
+Credentials can be overridden with the matching SEED_TEST_SCHOOL_*_EMAIL and
+SEED_TEST_SCHOOL_*_PASSWORD variables. Re-running restores the demo accounts,
+including their emails, roles and passwords.
 """
 
 from __future__ import annotations
@@ -41,6 +55,8 @@ from app.db.models.enrollment import Enrollment
 from app.db.models.identity import (
     InstitutionMembership,
     InstitutionType,
+    Parent,
+    ParentLink,
     School,
     Student,
     Teacher,
@@ -57,6 +73,9 @@ TEACHER_USER_ID = 3491
 BURSAR_USER_ID = 3492
 FIRST_STUDENT_USER_ID = 3493
 SECOND_STUDENT_USER_ID = 3494
+OWNER_USER_ID = 3495
+VICE_PRINCIPAL_USER_ID = 3496
+PARENT_USER_ID = 3497
 
 TEACHER_ID = 726
 FIRST_STUDENT_ID = 626
@@ -70,28 +89,32 @@ USERS = (
         "PRINCIPAL",
         "Principal Test School",
         "SEED_TEST_SCHOOL_PRINCIPAL_EMAIL",
-        "principal@testschool.com",
+        "principal@edusphere.local",
+        "Principal#2026",
     ),
     (
         TEACHER_USER_ID,
         "TEACHER",
         "Teacher Test School",
         "SEED_TEST_SCHOOL_TEACHER_EMAIL",
-        "teacher@testschool.com",
+        "teacher@edusphere.local",
+        "Teacher#2026",
     ),
     (
         BURSAR_USER_ID,
         "BURSAR",
         "Bursar Test School",
         "SEED_TEST_SCHOOL_BURSAR_EMAIL",
-        "bursar@testschool.com",
+        "bursar@edusphere.local",
+        "Bursar#2026",
     ),
     (
         FIRST_STUDENT_USER_ID,
         "STUDENT",
         "ASHU RICHARD",
         "SEED_TEST_SCHOOL_STUDENT1_EMAIL",
-        "student626@testschool.com",
+        "student@edusphere.local",
+        "Student#2026",
     ),
     (
         SECOND_STUDENT_USER_ID,
@@ -99,6 +122,31 @@ USERS = (
         "Ndi Paul",
         "SEED_TEST_SCHOOL_STUDENT2_EMAIL",
         "student1016@testschool.com",
+        DEFAULT_PASSWORD,
+    ),
+    (
+        OWNER_USER_ID,
+        "PROPRIETOR",
+        "Owner EduSphere",
+        "SEED_TEST_SCHOOL_OWNER_EMAIL",
+        "owner@edusphere.local",
+        "Owner#2026",
+    ),
+    (
+        VICE_PRINCIPAL_USER_ID,
+        "VICE_PRINCIPAL",
+        "Vice Principal Test School",
+        "SEED_TEST_SCHOOL_VICE_EMAIL",
+        "vice@edusphere.local",
+        "Vice#2026",
+    ),
+    (
+        PARENT_USER_ID,
+        "PARENT",
+        "Parent Test School",
+        "SEED_TEST_SCHOOL_PARENT_EMAIL",
+        "parent@edusphere.local",
+        "Parent#2026",
     ),
 )
 
@@ -167,34 +215,35 @@ async def _school(session) -> School:
 
 async def _user(session, user_id: int, role: str, name: str, email: str, password: str) -> User:
     user = await session.get(User, user_id)
-    if user is not None:
-        if user.school_id != SCHOOL_ID:
-            raise SystemExit(
-                f"User {user_id} exists outside school {SCHOOL_ID}; refusing to reuse it."
-            )
-        return user
+    if user is not None and user.school_id != SCHOOL_ID:
+        raise SystemExit(
+            f"User {user_id} exists outside school {SCHOOL_ID}; refusing to reuse it."
+        )
 
-    other = await session.scalar(select(User).where(User.email == email))
+    other = await session.scalar(
+        select(User).where(User.email == email, User.id != user_id)
+    )
     if other is not None:
         raise SystemExit(
             f"Email {email} already belongs to user {other.id}; set the matching "
             "SEED_TEST_SCHOOL_*_EMAIL variable to a free address."
         )
 
-    user = User(
-        id=user_id,
-        school_id=SCHOOL_ID,
-        user_type="TENANT",
-        role=role,
-        name=name,
-        email=email,
-        password_hash=hash_password(password),
-        status="ACTIVE",
-        language="EN",
-    )
-    session.add(user)
+    if user is None:
+        user = User(id=user_id, school_id=SCHOOL_ID)
+        session.add(user)
+        print(f"  create user {user_id} {role} {email}")
+    else:
+        print(f"  update user {user_id} {role} {email}")
+
+    user.user_type = "TENANT"
+    user.role = role
+    user.name = name
+    user.email = email
+    user.password_hash = hash_password(password)
+    user.status = "ACTIVE"
+    user.language = "EN"
     await session.flush()
-    print(f"  create user {user_id} {role} {email}")
     return user
 
 
@@ -215,7 +264,8 @@ async def _membership(session, user: User) -> None:
         session.add(membership)
         await session.flush()
 
-    role = await session.scalar(select(Role).where(Role.code == user.role))
+    role_code = "PARENT_GUARDIAN" if user.role == "PARENT" else user.role
+    role = await session.scalar(select(Role).where(Role.code == role_code))
     if role is None:
         return
     existing = await session.scalar(
@@ -279,6 +329,40 @@ async def _student(session, student_id: int, user: User) -> Student:
     await session.flush()
     print(f"  create student {student_id} for {user.email}")
     return student
+
+
+async def _parent(session, user: User, students: tuple[Student, Student]) -> None:
+    parent = await session.scalar(select(Parent).where(Parent.user_id == user.id))
+    if parent is None:
+        parent = Parent(
+            school_id=SCHOOL_ID,
+            user_id=user.id,
+            name=user.name,
+            phone=_env("SEED_TEST_SCHOOL_PARENT_PHONE", "+237600000000"),
+        )
+        session.add(parent)
+        await session.flush()
+        print(f"  create parent {parent.id} for {user.email}")
+
+    for student in students:
+        link = await session.scalar(
+            select(ParentLink).where(
+                ParentLink.parent_id == parent.id,
+                ParentLink.student_id == student.id,
+            )
+        )
+        if link is None:
+            session.add(
+                ParentLink(
+                    school_id=SCHOOL_ID,
+                    parent_id=parent.id,
+                    student_id=student.id,
+                    relationship_type="GUARDIAN",
+                    verified=True,
+                )
+            )
+            print(f"  link parent {parent.id} to student {student.id}")
+    await session.flush()
 
 
 async def _classes(session) -> dict[str, Class]:
@@ -374,13 +458,14 @@ async def _advance_sequences(session) -> None:
 
 
 async def main() -> None:
-    password = _env("SEED_TEST_SCHOOL_PASSWORD", DEFAULT_PASSWORD)
     async with AsyncSessionLocal() as session:
         await _school(session)
 
         users: dict[int, User] = {}
-        for user_id, role, name, env_name, default_email in USERS:
+        for user_id, role, name, env_name, default_email, default_password in USERS:
             email = _env(env_name, default_email)
+            password_env = env_name.replace("_EMAIL", "_PASSWORD")
+            password = _env(password_env, default_password)
             users[user_id] = await _user(session, user_id, role, name, email, password)
 
         for user in users.values():
@@ -389,6 +474,7 @@ async def main() -> None:
         await _teacher(session, users[TEACHER_USER_ID])
         first = await _student(session, FIRST_STUDENT_ID, users[FIRST_STUDENT_USER_ID])
         second = await _student(session, SECOND_STUDENT_ID, users[SECOND_STUDENT_USER_ID])
+        await _parent(session, users[PARENT_USER_ID], (first, second))
 
         classes = await _classes(session)
         stream = await _stream(session)
@@ -399,7 +485,11 @@ async def main() -> None:
         await session.commit()
 
     print(f"Test School {SCHOOL_ID} base data ready.")
-    print(f"  users: 3490/3491/3492/3493/3494 password: {password}")
+    print(
+        "  demo logins: owner@edusphere.local, principal@edusphere.local, "
+        "vice@edusphere.local, bursar@edusphere.local, teacher@edusphere.local, "
+        "student@edusphere.local, parent@edusphere.local"
+    )
     await engine.dispose()
 
 

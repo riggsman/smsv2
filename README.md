@@ -103,7 +103,7 @@ bursar@edusphere.local
 Bursar#2026
 
 teacher@edusphere.local
-Teacher#202
+Teacher#2026
 
 Role	Email	Password
 Student	student@edusphere.local	Student#2026
