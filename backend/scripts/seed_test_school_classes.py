@@ -253,6 +253,7 @@ async def main() -> None:
             Assessment.subject_id == maths.id,
             Assessment.term == 1,
             Assessment.type == "SEQUENCE",
+            Assessment.sequence == 1,
         )
         if assessment is None:
             assessment = Assessment(

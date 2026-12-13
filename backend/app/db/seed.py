@@ -8,12 +8,20 @@ Run inside the api container from /app (the Dockerfile WORKDIR):
         --admin-email admin@school.com --admin-password '...'
     python -m app.db.seed all --school-name "My School" \
         --admin-email admin@school.com --admin-password '...'
+    python -m app.db.seed demo
     python -m app.db.seed status
 
 `reference` applies `backend/seed/reference_data.sql`, the same generated,
 idempotent platform snapshot the CI test job loads after building the schema
 from the models. It has no tenant, user, or school rows; `platform-admin` and
 `school` create those.
+
+`demo` applies the reference data, then creates Test School (id 5) with its
+users, classes, stream, subjects and enrollments, and finally runs the three
+scripts in `scripts/` that fill its classes, academic year and inventory.
+The same demonstration data is applied during database bootstrap, which the
+deployed api container runs before uvicorn starts, when SEED_DEMO_ON_STARTUP
+is true.
 
 Credentials and school details can also come from the environment:
     SEED_PLATFORM_ADMIN_EMAIL / SEED_PLATFORM_ADMIN_PASSWORD / SEED_PLATFORM_ADMIN_NAME
@@ -26,6 +34,7 @@ Credentials and school details can also come from the environment:
 from __future__ import annotations
 
 import argparse
+import asyncio
 import os
 import sys
 from pathlib import Path
@@ -96,6 +105,37 @@ def seed_reference(force: bool = False) -> None:
             (REFERENCE_KEY,),
         )
         connection.commit()
+
+
+async def seed_demo() -> None:
+    """Create Test School and its demonstration data.
+
+    Applies the idempotent scripts under ``backend/scripts`` in dependency
+    order. The platform reference data (``reference_data.sql``) must already
+    be applied, because the scripts reuse the institution types and roles it
+    creates. Safe to run on every database bootstrap or deploy.
+    """
+    if str(BACKEND_DIR) not in sys.path:
+        sys.path.insert(0, str(BACKEND_DIR))
+
+    from scripts import (
+        seed_academic_year,
+        seed_inventory,
+        seed_test_school_base,
+        seed_test_school_classes,
+    )
+
+    try:
+        await seed_test_school_base.main()
+        await seed_test_school_classes.main()
+        await seed_academic_year.main()
+        await seed_inventory.main()
+    finally:
+        # bootstrap runs this in its own event loop before uvicorn starts, so
+        # release pooled connections that belong to this loop.
+        from app.core.database import engine
+
+        await engine.dispose()
 
 
 def _institution_type(session: Session, code: str) -> InstitutionType:
@@ -309,6 +349,13 @@ def _cmd_all(engine: Engine, args: argparse.Namespace) -> None:
     _cmd_school(engine, args)
 
 
+def _cmd_demo(engine: Engine, args: argparse.Namespace) -> None:
+    _cmd_reference(args)
+    print("Seeding Test School demonstration data:")
+    asyncio.run(seed_demo())
+    print("Demonstration data ready.")
+
+
 def _cmd_status(engine: Engine) -> None:
     tables = [
         "institution_types",
@@ -360,7 +407,15 @@ def _build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument(
         "command",
-        choices=["reference", "platform-admin", "school", "all", "status", "list"],
+        choices=[
+            "reference",
+            "platform-admin",
+            "school",
+            "all",
+            "demo",
+            "status",
+            "list",
+        ],
         help="Action to perform.",
     )
     parser.add_argument(
@@ -427,6 +482,8 @@ def main(argv: Optional[list[str]] = None) -> int:
             _cmd_school(engine, args)
         elif args.command == "all":
             _cmd_all(engine, args)
+        elif args.command == "demo":
+            _cmd_demo(engine, args)
         elif args.command == "status":
             _cmd_status(engine)
     finally:

@@ -1,0 +1,407 @@
+"""Create the Test School rows the other demo seeds depend on.
+
+The scripts in this folder (``seed_test_school_classes``, ``seed_academic_year``
+and ``seed_inventory``) expect school 5, its principal, bursar, teacher and
+students, the class list, stream A, the GCE subject catalogue and two active
+2026-2027 enrollments to already exist. None of them create that base layer.
+
+This script creates it, idempotently, with the fixed IDs those scripts use:
+
+    school 5 "Test School"        users 3490 principal, 3491 teacher,
+                                   3492 bursar, 3493/3494 students
+    teacher 726                   students 626 / 1016
+    classes Form 1, FORM 2, Upper Sixth, stream A
+    GCE-O subjects 0510/0530/0545/0555/0560/0565/0570/0585
+    GCE-A subjects 0715/0765/0780
+
+Run inside the api container from /app:
+
+    python -m scripts.seed_test_school_base
+
+Or run the whole demonstration data set in order:
+
+    python seeder.py demo
+
+Credentials can be overridden with SEED_TEST_SCHOOL_PASSWORD and the matching
+SEED_TEST_SCHOOL_*_EMAIL variables.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import os
+
+from sqlalchemy import select, text
+
+from app.core.database import AsyncSessionLocal, engine
+from app.core.security import hash_password
+from app.db.models.academic_structure import Class, Stream, Subject
+from app.db.models.access import Role, UserRole
+from app.db.models.enrollment import Enrollment
+from app.db.models.identity import (
+    InstitutionMembership,
+    InstitutionType,
+    School,
+    Student,
+    Teacher,
+    User,
+)
+
+SCHOOL_ID = 5
+SCHOOL_NAME = "Test School"
+SCHOOL_CODE = "TEST-SCHOOL"
+YEAR = "2026-2027"
+
+PRINCIPAL_USER_ID = 3490
+TEACHER_USER_ID = 3491
+BURSAR_USER_ID = 3492
+FIRST_STUDENT_USER_ID = 3493
+SECOND_STUDENT_USER_ID = 3494
+
+TEACHER_ID = 726
+FIRST_STUDENT_ID = 626
+SECOND_STUDENT_ID = 1016
+
+DEFAULT_PASSWORD = "password1234"
+
+USERS = (
+    (
+        PRINCIPAL_USER_ID,
+        "PRINCIPAL",
+        "Principal Test School",
+        "SEED_TEST_SCHOOL_PRINCIPAL_EMAIL",
+        "principal@testschool.com",
+    ),
+    (
+        TEACHER_USER_ID,
+        "TEACHER",
+        "Teacher Test School",
+        "SEED_TEST_SCHOOL_TEACHER_EMAIL",
+        "teacher@testschool.com",
+    ),
+    (
+        BURSAR_USER_ID,
+        "BURSAR",
+        "Bursar Test School",
+        "SEED_TEST_SCHOOL_BURSAR_EMAIL",
+        "bursar@testschool.com",
+    ),
+    (
+        FIRST_STUDENT_USER_ID,
+        "STUDENT",
+        "ASHU RICHARD",
+        "SEED_TEST_SCHOOL_STUDENT1_EMAIL",
+        "student626@testschool.com",
+    ),
+    (
+        SECOND_STUDENT_USER_ID,
+        "STUDENT",
+        "Ndi Paul",
+        "SEED_TEST_SCHOOL_STUDENT2_EMAIL",
+        "student1016@testschool.com",
+    ),
+)
+
+CLASSES = (
+    ("Form 1", "1st Cycle"),
+    ("FORM 2", "1st Cycle"),
+    ("Upper Sixth", "2nd Cycle"),
+)
+
+SUBJECTS = (
+    ("GCE-O-0510", "French Language", "1st Cycle"),
+    ("GCE-O-0530", "English Language", "1st Cycle"),
+    ("GCE-O-0545", "Biology", "1st Cycle"),
+    ("GCE-O-0555", "Chemistry", "1st Cycle"),
+    ("GCE-O-0560", "Physics", "1st Cycle"),
+    ("GCE-O-0565", "Additional Mathematics", "1st Cycle"),
+    ("GCE-O-0570", "Mathematics", "1st Cycle"),
+    ("GCE-O-0585", "Geography", "1st Cycle"),
+    ("GCE-A-0715", "Pure Mathematics with Mechanics", "2nd Cycle"),
+    ("GCE-A-0765", "Chemistry", "2nd Cycle"),
+    ("GCE-A-0780", "Physics", "2nd Cycle"),
+)
+
+
+def _env(name: str, default: str) -> str:
+    return os.environ.get(name) or default
+
+
+async def _school(session) -> School:
+    school = await session.get(School, SCHOOL_ID)
+    if school is not None:
+        if school.name != SCHOOL_NAME:
+            raise SystemExit(
+                f"Refusing to seed: school {SCHOOL_ID} is '{school.name}', not '{SCHOOL_NAME}'."
+            )
+        return school
+
+    occupied = await session.scalar(
+        select(School).where((School.name == SCHOOL_NAME) | (School.code == SCHOOL_CODE))
+    )
+    if occupied is not None:
+        raise SystemExit(
+            f"'{SCHOOL_NAME}' already exists as school {occupied.id}; expected id {SCHOOL_ID}."
+        )
+
+    school = School(
+        id=SCHOOL_ID,
+        name=SCHOOL_NAME,
+        section="EN",
+        city="Douala",
+        status="ACTIVE",
+        code=SCHOOL_CODE,
+        language="EN",
+        timezone="Africa/Douala",
+    )
+    institution_type = await session.scalar(
+        select(InstitutionType).where(InstitutionType.code == "SECONDARY")
+    )
+    if institution_type is not None:
+        school.institution_type_id = institution_type.id
+    session.add(school)
+    await session.flush()
+    print(f"  create school {SCHOOL_ID} {SCHOOL_NAME}")
+    return school
+
+
+async def _user(session, user_id: int, role: str, name: str, email: str, password: str) -> User:
+    user = await session.get(User, user_id)
+    if user is not None:
+        if user.school_id != SCHOOL_ID:
+            raise SystemExit(
+                f"User {user_id} exists outside school {SCHOOL_ID}; refusing to reuse it."
+            )
+        return user
+
+    other = await session.scalar(select(User).where(User.email == email))
+    if other is not None:
+        raise SystemExit(
+            f"Email {email} already belongs to user {other.id}; set the matching "
+            "SEED_TEST_SCHOOL_*_EMAIL variable to a free address."
+        )
+
+    user = User(
+        id=user_id,
+        school_id=SCHOOL_ID,
+        user_type="TENANT",
+        role=role,
+        name=name,
+        email=email,
+        password_hash=hash_password(password),
+        status="ACTIVE",
+        language="EN",
+    )
+    session.add(user)
+    await session.flush()
+    print(f"  create user {user_id} {role} {email}")
+    return user
+
+
+async def _membership(session, user: User) -> None:
+    membership = await session.scalar(
+        select(InstitutionMembership).where(
+            InstitutionMembership.school_id == SCHOOL_ID,
+            InstitutionMembership.user_id == user.id,
+        )
+    )
+    if membership is None:
+        membership = InstitutionMembership(
+            school_id=SCHOOL_ID,
+            user_id=user.id,
+            status="ACTIVE",
+            is_primary=True,
+        )
+        session.add(membership)
+        await session.flush()
+
+    role = await session.scalar(select(Role).where(Role.code == user.role))
+    if role is None:
+        return
+    existing = await session.scalar(
+        select(UserRole).where(
+            UserRole.membership_id == membership.id,
+            UserRole.role_id == role.id,
+        )
+    )
+    if existing is None:
+        session.add(UserRole(membership_id=membership.id, role_id=role.id))
+
+
+async def _teacher(session, user: User) -> Teacher:
+    teacher = await session.get(Teacher, TEACHER_ID)
+    if teacher is not None:
+        if teacher.school_id != SCHOOL_ID:
+            raise SystemExit(f"Teacher {TEACHER_ID} exists outside school {SCHOOL_ID}.")
+        return teacher
+
+    owner = await session.scalar(select(Teacher).where(Teacher.user_id == user.id))
+    if owner is not None:
+        raise SystemExit(
+            f"User {user.id} is already teacher {owner.id}; expected teacher {TEACHER_ID}."
+        )
+
+    teacher = Teacher(
+        id=TEACHER_ID,
+        school_id=SCHOOL_ID,
+        user_id=user.id,
+        specialty="Mathematics",
+        status="ACTIVE",
+        email=user.email,
+    )
+    session.add(teacher)
+    await session.flush()
+    print(f"  create teacher {TEACHER_ID} for {user.email}")
+    return teacher
+
+
+async def _student(session, student_id: int, user: User) -> Student:
+    student = await session.get(Student, student_id)
+    if student is not None:
+        if student.school_id != SCHOOL_ID:
+            raise SystemExit(f"Student {student_id} exists outside school {SCHOOL_ID}.")
+        return student
+
+    owner = await session.scalar(select(Student).where(Student.user_id == user.id))
+    if owner is not None:
+        raise SystemExit(
+            f"User {user.id} is already student {owner.id}; expected student {student_id}."
+        )
+
+    student = Student(
+        id=student_id,
+        school_id=SCHOOL_ID,
+        user_id=user.id,
+        name=user.name,
+        status="ACTIVE",
+    )
+    session.add(student)
+    await session.flush()
+    print(f"  create student {student_id} for {user.email}")
+    return student
+
+
+async def _classes(session) -> dict[str, Class]:
+    rows: dict[str, Class] = {}
+    for name, cycle in CLASSES:
+        row = await session.scalar(
+            select(Class).where(
+                Class.school_id == SCHOOL_ID,
+                Class.name == name,
+                Class.level == "SECONDARY",
+            )
+        )
+        if row is None:
+            row = Class(
+                school_id=SCHOOL_ID,
+                section="EN",
+                level="SECONDARY",
+                name=name,
+                cycle=cycle,
+            )
+            session.add(row)
+            await session.flush()
+            print(f"  create class {name}")
+        rows[name] = row
+    return rows
+
+
+async def _stream(session) -> Stream:
+    stream = await session.scalar(
+        select(Stream).where(Stream.school_id == SCHOOL_ID, Stream.name == "A")
+    )
+    if stream is None:
+        stream = Stream(school_id=SCHOOL_ID, name="A", capacity=45)
+        session.add(stream)
+        await session.flush()
+        print("  create stream A")
+    return stream
+
+
+async def _subjects(session) -> None:
+    for code, name, cycle in SUBJECTS:
+        row = await session.scalar(
+            select(Subject).where(Subject.school_id == SCHOOL_ID, Subject.code == code)
+        )
+        if row is None:
+            session.add(
+                Subject(school_id=SCHOOL_ID, code=code, name=name, cycle=cycle)
+            )
+            print(f"  create subject {code} {name}")
+    await session.flush()
+
+
+async def _enrollments(
+    session,
+    stream: Stream,
+    classes: dict[str, Class],
+    students: tuple[Student, Student],
+) -> None:
+    form_one = classes["Form 1"]
+    for student in students:
+        enrollment = await session.scalar(
+            select(Enrollment).where(
+                Enrollment.school_id == SCHOOL_ID,
+                Enrollment.student_id == student.id,
+                Enrollment.academic_year == YEAR,
+            )
+        )
+        if enrollment is None:
+            session.add(
+                Enrollment(
+                    school_id=SCHOOL_ID,
+                    academic_year=YEAR,
+                    student_id=student.id,
+                    class_id=form_one.id,
+                    stream_id=stream.id,
+                    cycle=form_one.cycle or "1st Cycle",
+                    track="GENERAL",
+                    status="ACTIVE",
+                )
+            )
+            print(f"  create enrollment {student.id} Form 1 / A / {YEAR}")
+    await session.flush()
+
+
+async def _advance_sequences(session) -> None:
+    for table in ("schools", "users", "teachers", "students"):
+        await session.execute(
+            text(
+                f"SELECT setval(pg_get_serial_sequence('{table}', 'id'), "
+                f"(SELECT COALESCE(MAX(id), 1) FROM {table}))"
+            )
+        )
+
+
+async def main() -> None:
+    password = _env("SEED_TEST_SCHOOL_PASSWORD", DEFAULT_PASSWORD)
+    async with AsyncSessionLocal() as session:
+        await _school(session)
+
+        users: dict[int, User] = {}
+        for user_id, role, name, env_name, default_email in USERS:
+            email = _env(env_name, default_email)
+            users[user_id] = await _user(session, user_id, role, name, email, password)
+
+        for user in users.values():
+            await _membership(session, user)
+
+        await _teacher(session, users[TEACHER_USER_ID])
+        first = await _student(session, FIRST_STUDENT_ID, users[FIRST_STUDENT_USER_ID])
+        second = await _student(session, SECOND_STUDENT_ID, users[SECOND_STUDENT_USER_ID])
+
+        classes = await _classes(session)
+        stream = await _stream(session)
+        await _subjects(session)
+        await _enrollments(session, stream, classes, (first, second))
+        await _advance_sequences(session)
+
+        await session.commit()
+
+    print(f"Test School {SCHOOL_ID} base data ready.")
+    print(f"  users: 3490/3491/3492/3493/3494 password: {password}")
+    await engine.dispose()
+
+
+if __name__ == "__main__":
+    asyncio.run(main())

@@ -10,6 +10,7 @@ class Settings(BaseSettings):
     # App
     APP_NAME: str = "CBS Backend"
     DEBUG: Any = False
+    SEED_DEMO_ON_STARTUP: bool = True
     BASE_URL: str = "http://localhost:8000"
     FRONTEND_URL: str = "http://localhost:3000"
     PLATFORM_SUPPORT_EMAIL: str = "support@edusphere.cm"

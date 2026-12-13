@@ -9,6 +9,7 @@ Run inside the api container (workdir /app):
         --admin-email admin@school.com --admin-password '...'
     python seeder.py all --school-name "My School" \
         --admin-email admin@school.com --admin-password '...'
+    python seeder.py demo
     python seeder.py status
     python seeder.py list
 

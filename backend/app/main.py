@@ -81,8 +81,8 @@ limiter = Limiter(key_func=get_remote_address)
 async def lifespan(app: FastAPI):
     """Application lifespan: startup/shutdown hooks.
     
-    Database migrations are run manually via 'alembic upgrade head' during deployment,
-    not on every app start, to avoid blocking the server.
+    Database migrations and seeding are run by 'python -m app.db.bootstrap'
+    during deployment, not on every app start, to avoid blocking the server.
     """
     reminder_task, reminder_stop = start_reminder_scheduler()
     try:

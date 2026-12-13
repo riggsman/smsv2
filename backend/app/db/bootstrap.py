@@ -11,6 +11,9 @@
   (`backend/seed/reference_data.sql`) so a fresh install has institutions,
   modules, features, policies, roles, permissions, class forms/sections, the
   GCE course catalog, and the legacy subscription plan.
+- Then apply the idempotent Test School demonstration seed from
+  `backend/scripts/` so a deployed container starts with usable demo data.
+  Set SEED_DEMO_ON_STARTUP=false to skip it.
 
 Usage (inside the api container):
     python -m app.db.bootstrap
@@ -18,6 +21,7 @@ Usage (inside the api container):
 
 from __future__ import annotations
 
+import asyncio
 import sys
 from pathlib import Path
 
@@ -45,6 +49,20 @@ def _apply_reference_seed() -> None:
     seed_reference()
 
 
+def _apply_demo_seed() -> None:
+    if not settings.SEED_DEMO_ON_STARTUP:
+        print("Demonstration seed disabled (SEED_DEMO_ON_STARTUP=false).")
+        return
+
+    from app.db.seed import seed_demo
+
+    print("Applying Test School demonstration seed (idempotent).")
+    try:
+        asyncio.run(seed_demo())
+    except (Exception, SystemExit) as exc:
+        print(f"Warning: demonstration seed skipped: {exc}", file=sys.stderr)
+
+
 def main() -> int:
     engine = create_engine(settings.DATABASE_SYNC_URL)
     try:
@@ -58,6 +76,7 @@ def main() -> int:
         print("Existing database detected; running alembic upgrade head.")
         command.upgrade(cfg, "head")
         _apply_reference_seed()
+        _apply_demo_seed()
         return 0
 
     if table_names:
@@ -81,6 +100,7 @@ def main() -> int:
     print("Stamping alembic head.")
     command.stamp(cfg, "head")
     _apply_reference_seed()
+    _apply_demo_seed()
     print("Database bootstrap complete.")
     return 0
 
