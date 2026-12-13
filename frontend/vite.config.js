@@ -7,7 +7,7 @@ const root = path.dirname(fileURLToPath(import.meta.url));
 
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, root, "");
-  const apiUrl = env.VITE_API_URL || env.NEXT_PUBLIC_API_URL || "http://localhost:8000/api/v1";
+  const apiUrl = env.VITE_API_URL || env.NEXT_PUBLIC_API_URL || "http://localhost:8100/api/v1";
 
   return {
     plugins: [react()],

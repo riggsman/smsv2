@@ -15,6 +15,7 @@ x-backend-environment: &backend-environment
 services:
   postgres:
     image: postgres:15-alpine
+    container_name: smsv2-postgres
     restart: unless-stopped
     environment:
       POSTGRES_USER: cbs
@@ -33,6 +34,7 @@ services:
 
   minio:
     image: quay.io/minio/aistor/minio:latest
+    container_name: smsv2-minio
     command: server /data --console-address ":9001"
     restart: unless-stopped
     environment:
@@ -48,6 +50,7 @@ services:
 
   api:
     image: smsv2-api:${DEPLOY_TAG:-latest}
+    container_name: smsv2-api
     restart: unless-stopped
     env_file:
       - ./backend.env
@@ -67,7 +70,7 @@ services:
         - CMD
         - python
         - -c
-        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=5)"
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8100/health', timeout=5)"
       interval: 10s
       timeout: 6s
       retries: 12
@@ -75,6 +78,7 @@ services:
 
   celery-worker:
     image: smsv2-api:${DEPLOY_TAG:-latest}
+    container_name: smsv2-celery-worker
     restart: unless-stopped
     command: celery -A app.core.celery_app worker --loglevel=info
     env_file:
@@ -87,15 +91,6 @@ services:
       - upload_data:/app/uploads
     depends_on:
       postgres:
-        condition: service_healthy
-
-  web:
-    image: smsv2-web:${DEPLOY_TAG:-latest}
-    restart: unless-stopped
-    ports:
-      - "${WEB_PORT:-80}:80"
-    depends_on:
-      api:
         condition: service_healthy
 
 networks:

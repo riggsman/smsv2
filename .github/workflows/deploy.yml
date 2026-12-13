@@ -157,6 +157,9 @@ jobs:
             -t "smsv2-web:${GITHUB_SHA}" \
             -t smsv2-web:latest \
             ./frontend
+          echo "Verifying React web image..."
+          docker image inspect "smsv2-web:${GITHUB_SHA}" > /dev/null
+          docker run --rm --entrypoint test "smsv2-web:${GITHUB_SHA}" -f /usr/share/nginx/html/index.html
 
       - name: Save and compress images
         run: |
@@ -225,7 +228,9 @@ jobs:
           (payload / "backend.env").chmod(0o600)
           (payload / "deploy.env").chmod(0o600)
           PY
-          cp deploy/docker-compose.prod.yml deploy/payload/docker-compose.prod.yml
+          mkdir -p deploy/payload/backend deploy/payload/frontend
+          cp deploy/docker-compose.prod.yml deploy/payload/backend/docker-compose.yml
+          cp frontend/docker-compose.yml deploy/payload/frontend/docker-compose.yml
 
       - name: Install SSH key
         env:
@@ -296,26 +301,47 @@ jobs:
           set -euo pipefail
           APP_DIR=/opt/sms
           STAGE=/tmp/smsv2-deploy/deploy
-          install -d -m 700 "$APP_DIR"
-          install -m 600 "$STAGE/payload/backend.env" "$APP_DIR/backend.env"
-          install -m 600 "$STAGE/payload/deploy.env" "$APP_DIR/deploy.env"
-          install -m 644 "$STAGE/payload/docker-compose.prod.yml" "$APP_DIR/docker-compose.prod.yml"
+          BACKEND_DIR="$APP_DIR/backend"
+          FRONTEND_DIR="$APP_DIR/frontend"
+          install -d -m 700 "$APP_DIR" "$BACKEND_DIR" "$FRONTEND_DIR"
+
+          # Backend stack: compose file, runtime secrets, deploy tag.
+          install -m 600 "$STAGE/payload/backend.env" "$BACKEND_DIR/backend.env"
+          install -m 600 "$STAGE/payload/deploy.env" "$BACKEND_DIR/deploy.env"
+          install -m 644 "$STAGE/payload/backend/docker-compose.yml" "$BACKEND_DIR/docker-compose.yml"
+
+          # Frontend stack: compose file and deploy tag (WEB_PORT, DEPLOY_TAG).
+          install -m 600 "$STAGE/payload/deploy.env" "$FRONTEND_DIR/deploy.env"
+          install -m 644 "$STAGE/payload/frontend/docker-compose.yml" "$FRONTEND_DIR/docker-compose.yml"
 
           echo "Loading smsv2 images..."
           docker load -i "$STAGE/smsv2-images.tar.gz"
-          cd "$APP_DIR"
-          COMPOSE=(docker compose --env-file "$APP_DIR/deploy.env" -f "$APP_DIR/docker-compose.prod.yml")
+
+          # Earlier deploys ran the web container from the root compose file.
+          # Remove it so port WEB_PORT is free for the frontend stack.
+          if [ -f "$APP_DIR/docker-compose.prod.yml" ]; then
+            docker compose --project-name smsv2 --env-file "$BACKEND_DIR/deploy.env" \
+              -f "$APP_DIR/docker-compose.prod.yml" rm -sf web >/dev/null 2>&1 || true
+          fi
+
+          BACKEND=(docker compose --env-file "$BACKEND_DIR/deploy.env" -f "$BACKEND_DIR/docker-compose.yml")
+          FRONTEND=(docker compose --env-file "$FRONTEND_DIR/deploy.env" -f "$FRONTEND_DIR/docker-compose.yml")
 
           echo "Pulling third-party images..."
-          "${COMPOSE[@]}" pull postgres minio
+          (cd "$BACKEND_DIR" && "${BACKEND[@]}" pull postgres minio)
 
           echo "Bootstrapping database (create from models on fresh DB, else migrate)..."
-          "${COMPOSE[@]}" run --rm api python -m app.db.bootstrap
+          (cd "$BACKEND_DIR" && "${BACKEND[@]}" run --rm api python -m app.db.bootstrap)
 
-          echo "Starting the smsv2 stack..."
-          "${COMPOSE[@]}" up -d --wait --wait-timeout 180
-          "${COMPOSE[@]}" ps
-          WEB_PORT="$(grep '^WEB_PORT=' "$APP_DIR/deploy.env" | cut -d= -f2)"
+          echo "Starting the backend stack..."
+          (cd "$BACKEND_DIR" && "${BACKEND[@]}" up -d --wait --wait-timeout 180)
+          (cd "$BACKEND_DIR" && "${BACKEND[@]}" ps)
+
+          echo "Starting the frontend stack..."
+          (cd "$FRONTEND_DIR" && "${FRONTEND[@]}" up -d --wait --wait-timeout 120)
+          (cd "$FRONTEND_DIR" && "${FRONTEND[@]}" ps)
+
+          WEB_PORT="$(grep '^WEB_PORT=' "$FRONTEND_DIR/deploy.env" | cut -d= -f2)"
           curl --fail --silent --show-error "http://127.0.0.1:${WEB_PORT}/health"
           echo "Deployment completed successfully."
           REMOTE

@@ -1,24 +1,21 @@
-# VPS web stack. Started after backend/docker-compose.yml, which creates the
-# shared network and the API service named "api".
-# VITE_API_URL is compiled into the site. Leave it as /api/v1 when nginx on
-# this container proxies /api to the API. Set a full https URL only when the
-# API is served from a different host.
+# VPS frontend stack, deployed to /opt/sms/frontend/docker-compose.yml.
+# The React web image (smsv2-web) is built by GitHub Actions and loaded on the
+# VPS, so no build happens here. nginx in the container proxies /api/ and
+# /socket.io/ to the API container (smsv2-api:8100) on platform_network.
+# Start the backend stack first so the API exists on that network.
 
-name: edusphere-web
+name: smsv2-frontend
 
 services:
   web:
-    build:
-      context: .
-      args:
-        VITE_API_URL: ${VITE_API_URL:-/api/v1}
+    image: smsv2-web:${DEPLOY_TAG:-latest}
+    container_name: smsv2-web
     ports:
       - "${WEB_PORT:-80}:80"
     restart: unless-stopped
     networks:
-      - edusphere
+      - platform_network
 
 networks:
-  edusphere:
+  platform_network:
     external: true
-    name: edusphere
