@@ -6,6 +6,7 @@ from app.schemas.auth.request import (
     RefreshTokenRequest,
     PasswordResetRequest,
     PasswordResetConfirmRequest,
+    UpdateLanguageRequest,
 )
 from app.schemas.auth.response import (
     TokenResponse,
@@ -20,6 +21,7 @@ __all__ = [
     "RefreshTokenRequest",
     "PasswordResetRequest",
     "PasswordResetConfirmRequest",
+    "UpdateLanguageRequest",
     "TokenResponse",
     "UserResponse",
     "MeResponse",

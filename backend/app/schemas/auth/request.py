@@ -31,6 +31,10 @@ class RefreshTokenRequest(BaseModel):
     refresh_token: str = Field(..., description="Valid refresh token")
 
 
+class UpdateLanguageRequest(BaseModel):
+    language: str = Field(..., pattern="^(FR|EN)$", description="Preferred language (FR | EN)")
+
+
 class PasswordResetRequest(BaseModel):
     identifier: str = Field(..., description="Phone number or email address")
 

@@ -1,7 +1,7 @@
 import { jsx as _jsx } from "react/jsx-runtime";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { useAuthStore } from "@/lib/store/auth";
-import { languageTag, normalizeLanguage, setCurrentLanguage, translateKey, translateText, } from "@/lib/i18n/translate";
+import { ensureMessages, languageTag, normalizeLanguage, setCurrentLanguage, translateKey, translateText, } from "@/lib/i18n/translate";
 const I18nContext = createContext({
     language: "FR",
     setLanguage: () => undefined,
@@ -62,23 +62,50 @@ function readCookieLanguage() {
     const match = document.cookie.match(/(?:^|;\s*)(?:language|locale)=([^;]+)/);
     return normalizeLanguage(match?.[1]);
 }
+function readStoredLanguage() {
+    if (typeof window === "undefined")
+        return null;
+    try {
+        const raw = window.localStorage.getItem("cbs-auth-storage");
+        if (!raw)
+            return null;
+        const parsed = JSON.parse(raw);
+        const lang = parsed?.state?.user?.language;
+        return lang ? normalizeLanguage(lang) : null;
+    }
+    catch {
+        return null;
+    }
+}
 export function I18nProvider({ children }) {
     const storedLanguage = useAuthStore((state) => state.user?.language);
     const updateLanguage = useAuthStore((state) => state.updateLanguage);
     const [cookieLanguage, setCookieLanguage] = useState("FR");
+    const [messagesVersion, setMessagesVersion] = useState(0);
     const language = normalizeLanguage(storedLanguage ?? cookieLanguage);
     const languageRef = useRef(language);
     languageRef.current = language;
     useEffect(() => {
-        setCookieLanguage(readCookieLanguage());
+        const stored = readStoredLanguage();
+        setCookieLanguage(stored || readCookieLanguage());
     }, []);
+    useEffect(() => {
+        let active = true;
+        ensureMessages(language).then(() => {
+            if (active)
+                setMessagesVersion((v) => v + 1);
+        });
+        return () => {
+            active = false;
+        };
+    }, [language]);
     useEffect(() => {
         setCurrentLanguage(language);
         document.documentElement.lang = language.toLowerCase();
         document.cookie = `language=${language}; path=/; max-age=31536000; sameSite=lax`;
         document.cookie = `locale=${language.toLowerCase()}; path=/; max-age=31536000; sameSite=lax`;
         translateDocument(language);
-    }, [language]);
+    }, [language, messagesVersion]);
     useEffect(() => {
         let frame = 0;
         const observer = new MutationObserver(() => {
@@ -116,16 +143,26 @@ export function I18nProvider({ children }) {
         };
     }, []);
     const setLanguage = useCallback((nextLanguage) => {
-        updateLanguage(nextLanguage);
-        languageRef.current = nextLanguage;
-        setCurrentLanguage(nextLanguage);
-        document.documentElement.lang = nextLanguage.toLowerCase();
-        document.cookie = `language=${nextLanguage}; path=/; max-age=31536000; sameSite=lax`;
-        document.cookie = `locale=${nextLanguage.toLowerCase()}; path=/; max-age=31536000; sameSite=lax`;
-        translateDocument(nextLanguage);
+        const next = normalizeLanguage(nextLanguage);
+        updateLanguage(next);
+        languageRef.current = next;
+        setCurrentLanguage(next);
+        document.documentElement.lang = next.toLowerCase();
+        document.cookie = `language=${next}; path=/; max-age=31536000; sameSite=lax`;
+        document.cookie = `locale=${next.toLowerCase()}; path=/; max-age=31536000; sameSite=lax`;
+        void ensureMessages(next).then(() => {
+            translateDocument(next);
+            setMessagesVersion((v) => v + 1);
+        });
     }, [updateLanguage]);
-    const t = useCallback((key) => translateKey(language, key), [language]);
-    const tr = useCallback((value) => translateText(value, language), [language]);
+    const t = useCallback((key) => {
+        void messagesVersion;
+        return translateKey(language, key);
+    }, [language, messagesVersion]);
+    const tr = useCallback((value) => {
+        void messagesVersion;
+        return translateText(value, language);
+    }, [language, messagesVersion]);
     const value = useMemo(() => ({ language, setLanguage, t, tr }), [language, setLanguage, t, tr]);
     return _jsx(I18nContext.Provider, { value: value, children: children });
 }

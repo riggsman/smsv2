@@ -27,7 +27,7 @@ from app.modules.invitations.service import (
 )
 from app.schemas.auth import (
     RegisterRequest, LoginRequest, RefreshTokenRequest,
-    PasswordResetRequest, PasswordResetConfirmRequest,
+    PasswordResetRequest, PasswordResetConfirmRequest, UpdateLanguageRequest,
     TokenResponse, UserResponse, MeResponse, MessageResponse,
 )
 from app.modules.access.service import evaluate_effective_access
@@ -326,6 +326,10 @@ async def login(payload: LoginRequest, db: AsyncSession = Depends(get_db)):
         raise HTTPException(status_code=401, detail="Invalid phone/email or password")
     if user.status != "ACTIVE":
         raise HTTPException(status_code=403, detail="Account not active")
+    if payload.language in ("FR", "EN") and user.language != payload.language:
+        user.language = payload.language
+        await db.commit()
+        await db.refresh(user)
     await _ensure_institution_active(db, user, payload.language)
     if user.user_type == "TENANT" and user.school_id is not None:
         await ensure_subscription_allowed(db, user.school_id, language=payload.language)
@@ -404,6 +408,22 @@ async def me(
     await _ensure_institution_active(db, user, user.language)
     if user.user_type == "TENANT" and user.school_id is not None:
         await ensure_subscription_allowed(db, user.school_id, language=user.language)
+    return {"user": await _user_payload(db, user)}
+
+
+@router.patch("/me/language", response_model=MeResponse, tags=["Auth"])
+async def update_my_language(
+    payload: UpdateLanguageRequest,
+    current_user: dict = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """Persist the authenticated user's preferred language."""
+    user = await db.get(User, int(current_user["id"]))
+    if user is None or user.status != "ACTIVE":
+        raise HTTPException(status_code=401, detail="User not found or inactive")
+    user.language = payload.language
+    await db.commit()
+    await db.refresh(user)
     return {"user": await _user_payload(db, user)}
 
 
