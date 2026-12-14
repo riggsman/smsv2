@@ -10,9 +10,12 @@ import { getSocket } from "@/lib/socket";
 import { useAuthStore } from "@/lib/store/auth";
 import { useNotificationStore } from "@/lib/store/notifications";
 import { requestAuthorizationRefresh, useAuthorization, } from "@/lib/hooks/use-authorization";
+import { useI18n } from "@/components/providers/i18n-provider";
+import { api } from "@/lib/api/client";
 import styles from "@/components/layout/shell.module.css";
 export default function AppLayout({ children, }) {
-    const { accessToken, user, authorization } = useAuthStore();
+    const { accessToken, user, authorization, updateLanguage } = useAuthStore();
+    const { language, setLanguage } = useI18n();
     useAuthorization();
     const subscription = authorization?.subscription;
     const isExpired = subscription?.state === "EXPIRED_SOFT";
@@ -20,6 +23,25 @@ export default function AppLayout({ children, }) {
     const expiresAt = subscription?.expires_at
         ? new Date(subscription.expires_at).toLocaleDateString(user?.language === "FR" ? "fr-FR" : "en-GB", { dateStyle: "medium" })
         : null;
+    useEffect(() => {
+        if (!accessToken || !user?.id)
+            return;
+        let cancelled = false;
+        api.get("/auth/me").then((res) => {
+            if (cancelled || !res?.user)
+                return;
+            const serverLanguage = res.user.language;
+            if (serverLanguage && serverLanguage !== user.language) {
+                updateLanguage(serverLanguage);
+                if (serverLanguage !== language)
+                    setLanguage(serverLanguage);
+            }
+        }).catch(() => { });
+        return () => {
+            cancelled = true;
+        };
+    }, [accessToken, user?.id, user?.language, language, setLanguage, updateLanguage]);
+
     useEffect(() => {
         if (!accessToken || !user)
             return;
@@ -43,7 +65,7 @@ export default function AppLayout({ children, }) {
             socket.off('new_message');
             socket.off('authorization_changed', requestAuthorizationRefresh);
         };
-    }, [accessToken, user?.userType]);
+    }, [accessToken, user]);
     return (_jsxs("div", { className: styles.shell, children: [_jsx(Topbar, {}), showSubscriptionBanner && subscription && (_jsx("div", { className: styles.banner, children: _jsxs("div", { className: styles.bannerInner, children: [_jsxs("div", { children: [_jsx("strong", { children: isExpired
                                         ? tx("subscription.your-account-has-expired-resubscribe-or-upgrade-to-restore-downloads")
                                         : tx("common.your-subscription-is-expiring-soon-renew-or-upgrade-to-avoid") }), expiresAt && (_jsxs("div", { children: [tx("common.expiry"), ": ", expiresAt] }))] }), _jsx(Link, { href: subscription.renewal_url || "/subscription", className: styles.bannerAction, children: tx("common.resubscribe-upgrade") })] }) })), _jsxs("div", { className: styles.layout, children: [_jsx(Sidebar, {}), _jsx("main", { className: styles.main, children: _jsx(PlatformRouteGuard, { children: _jsx(AuthorizationGuard, { children: children }) }) })] })] }));
