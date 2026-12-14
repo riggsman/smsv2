@@ -9,10 +9,10 @@ import { isUniversityInstitution } from "@/lib/academic/period";
 import { useAuthStore } from "@/lib/store/auth";
 import { NotesPanel } from "@/components/notes/panel";
 import { useFamily } from "./context";
+import { useGreeting } from "@/lib/greeting";
+import { tx } from "@/lib/i18n/translate";
 const DAY = ["", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
-function greeting(name) {
-    const hour = new Date().getHours();
-    const part = hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
+function greeting(part, name) {
     const words = name.split(" ").filter(Boolean);
     const titled = /^(mr|mrs|ms|miss|dr|mme)$/i.test(words[0] || "");
     const who = titled ? name : words[0] || "there";
@@ -20,7 +20,7 @@ function greeting(name) {
 }
 function classLine(student) {
     if (!student.class_name)
-        return "No active class";
+        return tx("common.no-active-class");
     return student.stream_name ? `${student.class_name} ${student.stream_name}` : student.class_name;
 }
 function rateTone(rate) {
@@ -53,8 +53,8 @@ function Limited({ student }) {
 function NoStudent() {
     const { role } = useFamily();
     return (_jsx(Card, { children: _jsx(Empty, { children: role === "PARENT"
-                ? "No children are linked to this account."
-                : "This account has no student profile at the school." }) }));
+                ? tx("common.no-children-are-linked-to-this-account")
+                : tx("common.this-account-has-no-student-profile-at-the-school") }) }));
 }
 function downloadReceipt(payment) {
     if (!payment.receipt_id)
@@ -63,6 +63,7 @@ function downloadReceipt(payment) {
 }
 function Dashboard() {
     const { role, name, student, performance } = useFamily();
+    const part = useGreeting();
     const university = isUniversityInstitution(useAuthStore((state) => state.user?.institutionTypeCode));
     if (!student)
         return _jsx(NoStudent, {});
@@ -74,7 +75,7 @@ function Dashboard() {
         ? `${student.name} · ${classLine(student)}${year ? ` · ${year}` : ""}`
         : `${classLine(student)}${year ? ` · ${year}` : ""}${term ? ` · ${university ? "Semester" : "Term"} ${term}` : ""}`;
     return (_jsxs(_Fragment, { children: [
-        _jsx(PageHead, { eyebrow: role === "PARENT" ? "PARENT" : "STUDENT", title: greeting(role === "PARENT" ? name : student.name), subtitle: subtitle }),
+        _jsx(PageHead, { eyebrow: role === "PARENT" ? "PARENT" : "STUDENT", title: greeting(part, role === "PARENT" ? name : student.name), subtitle: subtitle }),
         _jsx(ChildBar, {}),
         student.limited ? (_jsx(Limited, { student: student })) : (_jsxs(_Fragment, { children: [
             _jsxs(KpiGrid, { children: [
