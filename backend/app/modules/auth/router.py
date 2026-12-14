@@ -32,6 +32,7 @@ from app.schemas.auth import (
 )
 from app.modules.access.service import evaluate_effective_access
 from app.modules.subscriptions.access import ensure_subscription_allowed
+from app.modules.schools.codes import generate_institution_code
 
 router = APIRouter()
 
@@ -183,21 +184,33 @@ async def register(payload: RegisterRequest, db: AsyncSession = Depends(get_db))
                 status_code=400, detail="Email does not match this invitation"
             )
 
+    # The invitation pre-fills the form. Whatever the invitee submits wins,
+    # except the email, which stays bound to the invitation.
+    sent = payload.model_fields_set
+
+    def chosen(field: str, invited):
+        value = getattr(payload, field)
+        if invitation is None:
+            return value
+        if field in sent and value not in (None, ""):
+            return value
+        return invited if invited not in (None, "") else value
+
     email = invitation.email if invitation else payload.admin_email
-    school_name = invitation.school_name if invitation else payload.school_name
-    admin_name = invitation.admin_name if invitation else payload.admin_name
+    school_name = chosen("school_name", invitation.school_name if invitation else None).strip()
+    admin_name = chosen("admin_name", invitation.admin_name if invitation else None).strip()
     admin_phone = (
         payload.admin_phone
         or (invitation.whatsapp if invitation else None)
         or ""
     )
-    section = invitation.section if invitation else payload.section
-    city = invitation.city if invitation else payload.city
-    institution_type_code = (
-        invitation.institution_type_code
-        if invitation and invitation.institution_type_code
-        else payload.institution_type_code
+    section = chosen("section", invitation.section if invitation else None)
+    city = chosen("city", invitation.city if invitation else None)
+    institution_type_code = chosen(
+        "institution_type_code", invitation.institution_type_code if invitation else None
     )
+    if section not in ("FR", "EN", "BILINGUAL"):
+        raise HTTPException(status_code=400, detail="Invalid section")
 
     if email:
         existing = await db.execute(
@@ -225,6 +238,7 @@ async def register(payload: RegisterRequest, db: AsyncSession = Depends(get_db))
     )
     db.add(school)
     await db.flush()
+    school.code = await generate_institution_code(db, school_name, school.id)
 
     user = User(
         school_id=school.id,
@@ -295,6 +309,7 @@ async def register(payload: RegisterRequest, db: AsyncSession = Depends(get_db))
         "access_token": access_token,
         "refresh_token": refresh_token,
         "user": await _user_payload(db, user),
+        "institution_code": school.code,
     }
 
 

@@ -19,7 +19,7 @@ async def fake_deliver_email(to_email, subject, body, body_html=None):
     return {"channel": "email", "status": "sent", "recipient": to_email}
 
 
-def test_registering_with_invitation_marks_invitation_active(client, monkeypatch):
+def test_registering_with_invitation_saves_form_and_generates_code(client, monkeypatch):
     monkeypatch.setattr(invitation_service, "_deliver_email", fake_deliver_email)
     ts = int(time.time() * 1000)
     email = f"invite.accept.{ts}@example.com"
@@ -54,8 +54,10 @@ def test_registering_with_invitation_marks_invitation_active(client, monkeypatch
         registered = client.post(
             "/api/v1/auth/register",
             json={
-                "school_name": "Ignored School Name",
-                "admin_name": "Ignored Admin",
+                "school_name": f"Edited Accept School {ts}",
+                "admin_name": "Edited Admin",
+                "section": "BILINGUAL",
+                "city": "Limbe",
                 "admin_phone": f"+2376{ts % 100000000:08d}",
                 "admin_email": email,
                 "password": password,
@@ -65,6 +67,8 @@ def test_registering_with_invitation_marks_invitation_active(client, monkeypatch
         )
         assert registered.status_code == 201, registered.text
         school_id = registered.json()["user"]["school_id"]
+        code = registered.json()["institution_code"]
+        assert code and code.endswith(f"-{school_id:04d}")
 
         engine = create_engine(settings.DATABASE_URL.replace("+asyncpg", "+psycopg"))
         with engine.connect() as conn:
@@ -72,7 +76,16 @@ def test_registering_with_invitation_marks_invitation_active(client, monkeypatch
                 text("select status, accepted_at from school_invitations where id = :id"),
                 {"id": invitation_id},
             ).mappings().first()
+            school = conn.execute(
+                text("select name, section, city, code from schools where id = :id"),
+                {"id": school_id},
+            ).mappings().first()
         engine.dispose()
+        # The invitee's edits to the pre-filled form are what get saved.
+        assert school["name"] == f"Edited Accept School {ts}"
+        assert school["section"] == "BILINGUAL"
+        assert school["city"] == "Limbe"
+        assert school["code"] == code
         assert row is not None
         assert row["status"] == "ACTIVE"
         assert row["accepted_at"] is not None

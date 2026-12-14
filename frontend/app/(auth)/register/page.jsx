@@ -8,7 +8,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { Loader2 } from "lucide-react";
 import { mapSessionUser, useAuthStore } from "@/lib/store/auth";
 import { api } from "@/lib/api/client";
-import { invitationAcceptSchema, registrationRequestSchema, } from "@/lib/validations";
+import { invitationRegisterSchema, registrationRequestSchema, } from "@/lib/validations";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -30,6 +30,7 @@ export default function Register() {
     const [inviteError, setInviteError] = useState(null);
     const [error, setError] = useState(null);
     const [submitted, setSubmitted] = useState(false);
+    const [created, setCreated] = useState(null);
     const requestForm = useForm({
         resolver: zodResolver(registrationRequestSchema),
         defaultValues: {
@@ -45,9 +46,16 @@ export default function Register() {
         },
     });
     const acceptForm = useForm({
-        resolver: zodResolver(invitationAcceptSchema),
+        resolver: zodResolver(invitationRegisterSchema),
         defaultValues: {
+            schoolName: "",
+            section: "FR",
+            city: "",
+            institutionTypeCode: "SECONDARY",
+            adminName: "",
+            whatsapp: "",
             password: "",
+            confirmPassword: "",
             language: "FR",
         },
     });
@@ -59,7 +67,22 @@ export default function Register() {
         setInviteLoading(true);
         api
             .get(`/invitations/${encodeURIComponent(token)}`)
-            .then((data) => setInvitation(data))
+            .then((data) => {
+            setInvitation(data);
+            // Pre-fill the institution form with what the school sent in its
+            // registration request (the optional message is not carried over).
+            acceptForm.reset({
+                schoolName: data.school_name || "",
+                section: data.section || "FR",
+                city: data.city || "",
+                institutionTypeCode: data.institution_type_code || "SECONDARY",
+                adminName: data.admin_name || "",
+                whatsapp: data.whatsapp || "",
+                password: "",
+                confirmPassword: "",
+                language: acceptForm.getValues("language") || "FR",
+            });
+        })
             .catch((e) => setInviteError(e.message || "Invitation not found"))
             .finally(() => setInviteLoading(false));
     }, []);
@@ -93,12 +116,12 @@ export default function Register() {
         setError(null);
         try {
             const res = await api.post("/auth/register", {
-                school_name: invitation.school_name,
-                section: invitation.section,
-                city: invitation.city || undefined,
-                institution_type_code: invitation.institution_type_code || "SECONDARY",
-                admin_name: invitation.admin_name,
-                admin_phone: invitation.whatsapp || "",
+                school_name: values.schoolName.trim(),
+                section: values.section,
+                city: values.city?.trim() || undefined,
+                institution_type_code: values.institutionTypeCode,
+                admin_name: values.adminName.trim(),
+                admin_phone: values.whatsapp.trim(),
                 admin_email: invitation.email,
                 password: values.password,
                 language: values.language,
@@ -106,7 +129,7 @@ export default function Register() {
             });
             setSession(res.access_token, res.refresh_token, mapSessionUser(res.user));
             document.cookie = `access_token=${res.access_token}; path=/; max-age=86400; sameSite=lax`;
-            router.push("/dashboard");
+            setCreated({ name: values.schoolName.trim(), code: res.institution_code || null });
         }
         catch (e) {
             setError(e.message || "Registration failed");
@@ -119,10 +142,28 @@ export default function Register() {
     if (inviteToken && inviteError) {
         return (_jsx("div", { className: "flex min-h-screen flex-col items-center justify-center px-4", children: _jsxs(Card, { className: "w-full max-w-md", children: [_jsxs(CardHeader, { children: [_jsx(CardTitle, { children: tx("auth.invitation-unavailable") }), _jsx(CardDescription, { children: inviteError })] }), _jsx(CardFooter, { children: _jsx(Link, { href: "/register", className: "text-sm font-medium text-blue-600", children: tx("auth.request-access") }) })] }) }));
     }
+    if (created) {
+        return (_jsx("div", { className: "flex min-h-screen flex-col items-center justify-center px-4", children: _jsxs(Card, { className: "w-full max-w-md", children: [_jsxs(CardHeader, { children: [_jsx(CardTitle, { children: tx("auth.institution-created") }), _jsx(CardDescription, { children: created.name })] }), _jsxs(CardContent, { className: "space-y-2", children: [_jsx(Label, { htmlFor: "createdCode", children: tx("auth.institution-code") }), _jsx(Input, { id: "createdCode", value: created.code || "—", readOnly: true, className: "font-mono" }), _jsx("p", { className: "text-xs text-gray-500", children: tx("auth.generated-by-the-system-keep-it-for-reference") })] }), _jsx(CardFooter, { children: _jsx(Button, { type: "button", className: "w-full", onClick: () => router.push("/dashboard"), children: tx("auth.go-to-dashboard") }) })] }) }));
+    }
     if (invitation && inviteToken) {
-        return (_jsx("div", { className: "flex min-h-screen flex-col items-center justify-center px-4 py-6 sm:px-6 lg:px-8", children: _jsxs("div", { className: "w-full max-w-md space-y-6", children: [_jsxs("div", { children: [_jsx("h2", { className: "text-center text-3xl font-extrabold text-gray-900 sm:text-4xl", children: tx("auth.activate-your-school") }), _jsx("p", { className: "mt-2 text-center text-sm text-gray-600", children: tx("auth.your-invitation-is-ready-set-your-password") })] }), _jsxs(Card, { children: [_jsxs(CardHeader, { children: [_jsx(CardTitle, { children: invitation.school_name }), _jsxs(CardDescription, { children: [invitation.admin_name, " \u00B7 ", invitation.email, invitation.whatsapp ? ` · ${invitation.whatsapp}` : ""] })] }), _jsxs(CardContent, { children: [error && (_jsx(Alert, { variant: "destructive", className: "mb-4", children: _jsx(AlertDescription, { children: error }) })), _jsxs("form", { onSubmit: acceptForm.handleSubmit(onAcceptSubmit), className: "space-y-4", children: [_jsxs("div", { children: [_jsx(Label, { htmlFor: "acceptEmail", children: tx("common.email") }), _jsx(Input, { id: "acceptEmail", value: invitation.email, disabled: true })] }), _jsxs("div", { children: [_jsx(Label, { htmlFor: "acceptPassword", children: tx("auth.password") }), _jsx(Input, { id: "acceptPassword", type: "password", ...acceptForm.register("password") }), acceptForm.formState.errors.password && (_jsx("p", { className: "text-sm text-red-600", children: acceptForm.formState.errors.password.message }))] }), languageToggle, _jsx(Button, { type: "submit", className: "w-full", disabled: acceptForm.formState.isSubmitting, children: acceptForm.formState.isSubmitting
-                                                    ? tx("common.activating")
-                                                    : tx("common.activate-my-school") })] })] }), _jsx(CardFooter, { children: _jsx("p", { className: "text-center text-xs text-gray-500", children: lang === "FR"
+        const errors = acceptForm.formState.errors;
+        const fieldError = (name) => errors[name] ? _jsx("p", { className: "text-sm text-red-600", children: errors[name].message }) : null;
+        const selectClass = "flex h-10 w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500";
+        const typeOptions = INSTITUTION_TYPES.some((type) => type.value === invitation.institution_type_code) || !invitation.institution_type_code
+            ? INSTITUTION_TYPES
+            : [...INSTITUTION_TYPES, { value: invitation.institution_type_code, label: invitation.institution_type_code }];
+        return (_jsx("div", { className: "flex min-h-screen flex-col items-center justify-center px-4 py-6 sm:px-6 lg:px-8", children: _jsxs("div", { className: "w-full max-w-lg space-y-6", children: [_jsxs("div", { children: [_jsx("h2", { className: "text-center text-3xl font-extrabold text-gray-900 sm:text-4xl", children: tx("auth.create-your-institution") }), _jsx("p", { className: "mt-2 text-center text-sm text-gray-600", children: tx("auth.your-details-from-the-registration-request-are-f") })] }), _jsxs(Card, { children: [_jsxs(CardHeader, { children: [_jsx(CardTitle, { children: tx("auth.institution-details") }), _jsx(CardDescription, { children: invitation.email })] }), _jsxs(CardContent, { children: [error && (_jsx(Alert, { variant: "destructive", className: "mb-4", children: _jsx(AlertDescription, { children: error }) })), _jsxs("form", { onSubmit: acceptForm.handleSubmit(onAcceptSubmit), className: "space-y-4", children: [
+                                        _jsxs("div", { children: [_jsx(Label, { htmlFor: "inviteSchoolName", children: tx("auth.school-name") }), _jsx(Input, { id: "inviteSchoolName", ...acceptForm.register("schoolName") }), fieldError("schoolName")] }),
+                                        _jsxs("div", { children: [_jsx(Label, { htmlFor: "inviteCode", children: tx("auth.institution-code") }), _jsx(Input, { id: "inviteCode", value: "", placeholder: tx("auth.generated-automatically-when-you-save"), readOnly: true, disabled: true })] }),
+                                        _jsxs("div", { children: [_jsx(Label, { htmlFor: "inviteType", children: tx("admission.institution-type") }), _jsx("select", { id: "inviteType", className: selectClass, ...acceptForm.register("institutionTypeCode"), children: typeOptions.map((type) => (_jsx("option", { value: type.value, children: type.labelKey ? tx(type.labelKey) : type.label }, type.value))) }), fieldError("institutionTypeCode")] }),
+                                        _jsxs("div", { className: "grid gap-4 sm:grid-cols-2", children: [_jsxs("div", { children: [_jsx(Label, { htmlFor: "inviteSection", children: tx("common.section") }), _jsxs("select", { id: "inviteSection", className: selectClass, ...acceptForm.register("section"), children: [_jsx("option", { value: "FR", children: "Francophone" }), _jsx("option", { value: "EN", children: "Anglophone" }), _jsx("option", { value: "BILINGUAL", children: tx("common.bilingual") })] })] }), _jsxs("div", { children: [_jsx(Label, { htmlFor: "inviteCity", children: tx("common.city") }), _jsx(Input, { id: "inviteCity", ...acceptForm.register("city") })] })] }),
+                                        _jsxs("div", { children: [_jsx(Label, { htmlFor: "inviteAdminName", children: tx("common.administrator-name") }), _jsx(Input, { id: "inviteAdminName", ...acceptForm.register("adminName") }), fieldError("adminName")] }),
+                                        _jsxs("div", { className: "grid gap-4 sm:grid-cols-2", children: [_jsxs("div", { children: [_jsx(Label, { htmlFor: "acceptEmail", children: tx("common.email") }), _jsx(Input, { id: "acceptEmail", type: "email", value: invitation.email, readOnly: true, disabled: true })] }), _jsxs("div", { children: [_jsx(Label, { htmlFor: "inviteWhatsapp", children: tx("common.whatsapp-number") }), _jsx(Input, { id: "inviteWhatsapp", placeholder: "+237...", ...acceptForm.register("whatsapp") }), fieldError("whatsapp")] })] }),
+                                        _jsxs("div", { className: "grid gap-4 sm:grid-cols-2", children: [_jsxs("div", { children: [_jsx(Label, { htmlFor: "acceptPassword", children: tx("auth.password") }), _jsx(Input, { id: "acceptPassword", type: "password", autoComplete: "new-password", ...acceptForm.register("password") }), fieldError("password")] }), _jsxs("div", { children: [_jsx(Label, { htmlFor: "acceptConfirmPassword", children: tx("auth.confirm-password") }), _jsx(Input, { id: "acceptConfirmPassword", type: "password", autoComplete: "new-password", ...acceptForm.register("confirmPassword") }), fieldError("confirmPassword")] })] }),
+                                        languageToggle,
+                                        _jsx(Button, { type: "submit", className: "w-full", disabled: acceptForm.formState.isSubmitting, children: acceptForm.formState.isSubmitting
+                                                ? tx("common.saving")
+                                                : tx("auth.create-institution") })] })] }), _jsx(CardFooter, { children: _jsx("p", { className: "text-center text-xs text-gray-500", children: lang === "FR"
                                         ? `Invitation valable jusqu'au ${new Date(invitation.expires_at).toLocaleDateString("fr-FR")}`
                                         : `Invitation valid until ${new Date(invitation.expires_at).toLocaleDateString("en-GB")}` }) })] })] }) }));
     }

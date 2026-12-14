@@ -10,6 +10,8 @@ class TokenResponse(BaseModel):
     access_token: str
     refresh_token: str
     user: "UserResponse"
+    # Set on registration: the code generated for the new institution.
+    institution_code: Optional[str] = None
 
 
 class UserResponse(BaseModel):
