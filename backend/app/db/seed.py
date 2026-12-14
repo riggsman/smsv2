@@ -9,6 +9,7 @@ Run inside the api container from /app (the Dockerfile WORKDIR):
     python -m app.db.seed all --school-name "My School" \
         --admin-email admin@school.com --admin-password '...'
     python -m app.db.seed demo
+    python -m app.db.seed codes
     python -m app.db.seed status
 
 `reference` applies `backend/seed/reference_data.sql`, the same generated,
@@ -53,6 +54,10 @@ from app.db.models.identity import (
     InstitutionType,
     School,
     User,
+)
+from app.modules.schools.codes import (
+    backfill_institution_codes,
+    generate_institution_code_sync,
 )
 
 BACKEND_DIR = Path(__file__).resolve().parents[2]
@@ -214,6 +219,11 @@ def create_school_admin(
         print(f"Created school: {school_name} (id={school.id})")
     else:
         print(f"School already exists: {school_name} (id={school.id})")
+    if not school.code:
+        # No --school-code given: generate one, as registration does.
+        school.code = generate_institution_code_sync(session, school.name, school.id)
+        session.flush()
+        print(f"Institution code: {school.code}")
 
     admin = session.scalar(select(User).where(User.email == admin_email))
     if admin is None:
@@ -269,6 +279,23 @@ def create_school_admin(
 
     session.commit()
     return school
+
+
+def seed_institution_codes(engine: Optional[Engine] = None) -> int:
+    """Generate codes for schools created without one. Safe to re-run."""
+    owned = engine is None
+    engine = engine or _engine()
+    try:
+        with Session(engine) as session:
+            changed = backfill_institution_codes(session)
+            session.commit()
+    finally:
+        if owned:
+            engine.dispose()
+    for school_id, name, code in changed:
+        print(f"  {code}  {name} (id={school_id})")
+    print(f"Institution codes generated: {len(changed)}")
+    return len(changed)
 
 
 def _run_bootstrap() -> None:
@@ -353,7 +380,13 @@ def _cmd_demo(engine: Engine, args: argparse.Namespace) -> None:
     _cmd_reference(args)
     print("Seeding Test School demonstration data:")
     asyncio.run(seed_demo())
+    seed_institution_codes(engine)
     print("Demonstration data ready.")
+
+
+def _cmd_codes(engine: Engine) -> None:
+    print("Backfilling institution codes:")
+    seed_institution_codes(engine)
 
 
 def _cmd_status(engine: Engine) -> None:
@@ -413,6 +446,7 @@ def _build_parser() -> argparse.ArgumentParser:
             "school",
             "all",
             "demo",
+            "codes",
             "status",
             "list",
         ],
@@ -484,6 +518,8 @@ def main(argv: Optional[list[str]] = None) -> int:
             _cmd_all(engine, args)
         elif args.command == "demo":
             _cmd_demo(engine, args)
+        elif args.command == "codes":
+            _cmd_codes(engine)
         elif args.command == "status":
             _cmd_status(engine)
     finally:

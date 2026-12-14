@@ -10,6 +10,7 @@ from app.core.config import settings
 from app.modules.notifications.dispatch import notify_payload
 from app.core.security import get_current_user, require_roles
 from app.db.models.identity import InstitutionType, School, User
+from app.modules.schools.codes import generate_institution_code
 from app.schemas.schools import (
     SchoolCreateRequest,
     SchoolUpdateRequest,
@@ -45,6 +46,9 @@ async def create_school(
 
     obj = School(**payload.model_dump(), status="ACTIVE")
     db.add(obj)
+    await db.flush()
+    if not obj.code:
+        obj.code = await generate_institution_code(db, obj.name, obj.id)
     await db.commit()
     await db.refresh(obj)
     return obj

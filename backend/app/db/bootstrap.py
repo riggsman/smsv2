@@ -63,6 +63,16 @@ def _apply_demo_seed() -> None:
         print(f"Warning: demonstration seed skipped: {exc}", file=sys.stderr)
 
 
+def _backfill_institution_codes() -> None:
+    from app.db.seed import seed_institution_codes
+
+    print("Backfilling institution codes (idempotent).")
+    try:
+        seed_institution_codes()
+    except Exception as exc:
+        print(f"Warning: institution code backfill skipped: {exc}", file=sys.stderr)
+
+
 def main() -> int:
     engine = create_engine(settings.DATABASE_SYNC_URL)
     try:
@@ -77,6 +87,7 @@ def main() -> int:
         command.upgrade(cfg, "head")
         _apply_reference_seed()
         _apply_demo_seed()
+        _backfill_institution_codes()
         return 0
 
     if table_names:
@@ -101,6 +112,7 @@ def main() -> int:
     command.stamp(cfg, "head")
     _apply_reference_seed()
     _apply_demo_seed()
+    _backfill_institution_codes()
     print("Database bootstrap complete.")
     return 0
 
