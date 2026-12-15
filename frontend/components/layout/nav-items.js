@@ -83,6 +83,7 @@ const portalIcons = {
     courses: BookOpen,
     children: Users,
     fees: Wallet,
+    documents: FileText,
 };
 export function portalNavItems(role) {
     if (!isPortalRole(role) && !isFamilyRole(role))
@@ -91,7 +92,8 @@ export function portalNavItems(role) {
         key: `portal-${role.toLowerCase()}-${link.section}`,
         label: link.label,
         href: link.href,
-        icon: portalIcons[link.section],
+        // A section without its own icon still renders (an undefined icon crashes the menu).
+        icon: portalIcons[link.section] ?? LayoutDashboard,
         feature: link.feature,
         group: link.group,
     }));
