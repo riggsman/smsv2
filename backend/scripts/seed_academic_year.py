@@ -22,6 +22,7 @@ from app.db.models.academic_calendar import AcademicCalendar
 from app.db.models.academic_structure import Class, Classroom, Stream, StreamAssignment, Subject
 from app.db.models.academics import Assessment, Grade, GradeHistory, ReportCard, TermLock
 from app.db.models.admission import StudentProfile
+from app.modules.numbering.service import generate_registration_number
 from app.db.models.attendance import StudentAttendance, Timetable
 from app.db.models.enrollment import Enrollment
 from app.db.models.fees import FeeStructure, Invoice, Payment, Receipt
@@ -585,12 +586,13 @@ async def main() -> None:
         await schedule(form_one, o_level)
         await schedule(upper, a_level)
 
-        for student, status_name, guardian, address, registration in (
-            (first, "ADMITTED", "ASHU RICHARD", "bonaberi", "REG-26-00001"),
-            (second, "ADMITTED", "Ndi Paul", "Bonaberi, Douala", "REG-26-00002"),
+        for student, status_name, guardian, address in (
+            (first, "ADMITTED", "ASHU RICHARD", "bonaberi"),
+            (second, "ADMITTED", "Ndi Paul", "Bonaberi, Douala"),
         ):
             profile = await session.scalar(select(StudentProfile).where(StudentProfile.student_id == student.id))
             if profile is None:
+                registration, _ = await generate_registration_number(session, SCHOOL_ID, academic_year=YEAR)
                 session.add(
                     StudentProfile(
                         school_id=SCHOOL_ID,

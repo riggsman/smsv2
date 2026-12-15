@@ -26,6 +26,9 @@ class StudentCreateRequest(BaseModel):
     emergency_email: Optional[str] = None
     emergency_relationship: Optional[str] = None
     emergency_address: Optional[str] = None
+    academic_year: Optional[str] = Field(default=None, description="YYYY-YYYY; defaults to the current year")
+    branch_id: Optional[int] = Field(default=None, description="Campus; empty for the main campus")
+    academic_unit_id: Optional[int] = Field(default=None, description="University school or faculty")
 
 
 class StudentUpdateRequest(BaseModel):
@@ -107,6 +110,8 @@ class AdmissionWizardRequest(BaseModel):
     emergency_relationship: Optional[str] = None
     emergency_address: Optional[str] = None
     academic_year: str
+    branch_id: Optional[int] = None
+    academic_unit_id: Optional[int] = None
     class_id: int
     stream_id: int
     track: Optional[str] = None

@@ -49,6 +49,9 @@ from app.db.models.subscriptions import (  # noqa: F401
     SubscriptionReminderLog,
 )
 from app.db.models.academic_calendar import AcademicCalendar  # noqa: F401
+from app.db.models.numbering import (  # noqa: F401
+    AcademicUnit, InstitutionCode, RegistrationSequence, SchoolBranch
+)
 from app.db.models.invitations import (  # noqa: F401
     PlatformNotification,
     SchoolInvitation,

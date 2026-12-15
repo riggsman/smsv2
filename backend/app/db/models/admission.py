@@ -14,6 +14,14 @@ class StudentProfile(Base):
     school_id: Mapped[int] = mapped_column(Integer, ForeignKey("schools.id", ondelete="RESTRICT"), nullable=False)
     student_id: Mapped[int] = mapped_column(Integer, ForeignKey("students.id", ondelete="CASCADE"), nullable=False, unique=True)
     registration_number: Mapped[str] = mapped_column(String(50), nullable=False)
+    # The number the student had before the switch to the coded format.
+    previous_registration_number: Mapped[Optional[str]] = mapped_column(String(50), nullable=True)
+    branch_id: Mapped[Optional[int]] = mapped_column(
+        Integer, ForeignKey("school_branches.id", ondelete="SET NULL"), nullable=True
+    )
+    academic_unit_id: Mapped[Optional[int]] = mapped_column(
+        Integer, ForeignKey("academic_units.id", ondelete="SET NULL"), nullable=True
+    )
     birth_place: Mapped[Optional[str]] = mapped_column(String(120), nullable=True)
     address: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
     phone: Mapped[Optional[str]] = mapped_column(String(50), nullable=True)

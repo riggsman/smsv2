@@ -11,6 +11,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { LogoUploader } from "@/components/branding/logo-uploader";
 import { useBranding } from "@/lib/branding";
+import { PlatformNumberingCard } from "@/components/numbering/platform-numbering";
 const MONTHS = [
     "Janvier|January",
     "Février|February",
@@ -790,7 +791,7 @@ export default function PlatformConfigurationPage() {
         return (_jsxs("div", { className: "space-y-4", children: [showHeader && (_jsxs("div", { children: [_jsx("h2", { className: "text-lg font-semibold text-gray-900", children: localized(section.label, isFrench) }), _jsx("p", { className: "mt-1 text-sm text-gray-500", children: localized(section.description, isFrench) })] })), moduleSection ? (_jsx("div", { className: "grid gap-3 sm:grid-cols-2", children: section.fields.map((field) => {
                         const isDirty = dirtyKeys.includes(field.key);
                         return (_jsxs("div", { className: `flex items-start justify-between gap-4 rounded-xl border bg-white p-4 shadow-sm ${isDirty ? "border-amber-300" : "border-gray-200"}`, children: [_jsxs("div", { className: "min-w-0", children: [_jsxs("div", { className: "flex items-center gap-2", children: [_jsx("p", { className: "text-sm font-medium text-gray-900", children: localized(field.label, isFrench) }), isDirty && _jsx("span", { className: "h-1.5 w-1.5 rounded-full bg-amber-500" })] }), _jsx("p", { className: "mt-1 text-sm text-gray-500", children: localized(field.description, isFrench) })] }), renderToggle(field)] }, field.key));
-                    }) })) : (_jsx(Card, { children: _jsx(CardContent, { className: "px-6 py-2", children: section.fields.map(renderFieldRow) }) })), section.id === "general" && _jsx(PlatformLogoCard, {})] }));
+                    }) })) : (_jsx(Card, { children: _jsx(CardContent, { className: "px-6 py-2", children: section.fields.map(renderFieldRow) }) })), section.id === "general" && _jsx(PlatformLogoCard, {}), section.id === "general" && _jsx(PlatformNumberingCard, {})] }));
     };
     if (loading) {
         return (_jsx("div", { className: "flex min-h-[60vh] items-center justify-center", children: _jsxs("div", { className: "flex items-center gap-3 text-sm text-gray-500", children: [_jsx(Loader2, { className: "h-5 w-5 animate-spin" }), tx("common.loading-configuration")] }) }));

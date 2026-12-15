@@ -52,6 +52,8 @@ function createInitialForm(academicYear = "") {
         emergency_relationship: "GUARDIAN",
         emergency_address: "",
         academic_year: academicYear,
+        branch_id: "",
+        academic_unit_id: "",
         class_id: "",
         stream_id: "",
         track: "GENERAL",
@@ -83,6 +85,8 @@ export default function AdmissionPage() {
     const [classes, setClasses] = useState([]);
     const [streams, setStreams] = useState([]);
     const [capacities, setCapacities] = useState([]);
+    const [numbering, setNumbering] = useState(null);
+    const [numberPreview, setNumberPreview] = useState(null);
     const [search, setSearch] = useState("");
     const [statusFilter, setStatusFilter] = useState("ALL");
     const [page, setPage] = useState(1);
@@ -186,6 +190,28 @@ export default function AdmissionPage() {
         }
     }
     useEffect(() => {
+        api.get("/institution/numbering").then(setNumbering).catch(() => setNumbering(null));
+    }, []);
+    const activeBranches = (numbering?.branches || []).filter((item) => item.is_active);
+    const activeUnits = (numbering?.units || []).filter((item) => item.is_active);
+    const needsUnit = Boolean(numbering?.is_university);
+    useEffect(() => {
+        if (step !== 1 || !form.academic_year || (needsUnit && !form.academic_unit_id)) {
+            setNumberPreview(null);
+            return;
+        }
+        const query = new URLSearchParams({ academic_year: form.academic_year });
+        if (form.branch_id)
+            query.set("branch_id", form.branch_id);
+        if (form.academic_unit_id)
+            query.set("academic_unit_id", form.academic_unit_id);
+        let cancelled = false;
+        api.get(`/institution/numbering/preview?${query}`)
+            .then((res) => { if (!cancelled) setNumberPreview(res?.number || null); })
+            .catch(() => { if (!cancelled) setNumberPreview(null); });
+        return () => { cancelled = true; };
+    }, [step, form.academic_year, form.branch_id, form.academic_unit_id, needsUnit]);
+    useEffect(() => {
         void fetchStudents();
         void fetchStructure();
         readInstitutionAcademicYear().then((year) => {
@@ -202,7 +228,7 @@ export default function AdmissionPage() {
         if (step === 0)
             return Boolean(form.name.trim() && form.dob && form.gender);
         if (step === 1)
-            return Boolean(form.academic_year.trim() && form.class_id && form.stream_id);
+            return Boolean(form.academic_year.trim() && form.class_id && form.stream_id && (!needsUnit || form.academic_unit_id));
         if (step === 2)
             return Boolean(form.guardian_name.trim() && form.guardian_phone.trim());
         return true;
@@ -242,6 +268,8 @@ export default function AdmissionPage() {
                 emergency_relationship: form.emergency_relationship || null,
                 emergency_address: form.emergency_address || null,
                 academic_year: form.academic_year.trim(),
+                branch_id: form.branch_id ? Number(form.branch_id) : null,
+                academic_unit_id: form.academic_unit_id ? Number(form.academic_unit_id) : null,
                 class_id: Number(form.class_id),
                 stream_id: Number(form.stream_id),
                 track: form.track || null,
@@ -332,7 +360,7 @@ export default function AdmissionPage() {
         const matchesStatus = statusFilter === "ALL" || student.status === statusFilter;
         const needle = search.trim().toLowerCase();
         const matchesSearch = !needle ||
-            [student.name, student.registration_number, student.guardian_name, student.phone, student.class_name]
+            [student.name, student.registration_number, student.previous_registration_number, student.guardian_name, student.phone, student.class_name]
                 .filter(Boolean)
                 .some((value) => String(value).toLowerCase().includes(needle));
         return matchesStatus && matchesSearch;
@@ -379,7 +407,7 @@ export default function AdmissionPage() {
                                                         required: true,
                                                         readOnly: true,
                                                         placeholder: "2026-2027",
-                                                    }), field("class_id", copy.class, classes.map((item) => ({ value: String(item.id), label: `${item.name}${item.level ? ` · ${item.level}` : ""}` })), { required: true }), field("stream_id", copy.stream, streams.map((item) => ({ value: String(item.id), label: `${item.name} · ${item.capacity}` })), { required: true }), field("track", tx("common.track"), [
+                                                    }), activeBranches.length ? field("branch_id", tx("common.branch-main-campus-if-empty"), activeBranches.map((item) => ({ value: String(item.id), label: `${item.code} \u00B7 ${item.name}` }))) : null, needsUnit ? field("academic_unit_id", tx("common.school-or-faculty"), activeUnits.map((item) => ({ value: String(item.id), label: `${item.code} \u00B7 ${item.name}` })), { required: true }) : null, numberPreview ? (_jsxs("p", { className: `${styles.hint} ${styles.full}`, children: [tx("common.admission-number"), ": ", _jsx("strong", { children: numberPreview })] })) : null, field("class_id", copy.class, classes.map((item) => ({ value: String(item.id), label: `${item.name}${item.level ? ` · ${item.level}` : ""}` })), { required: true }), field("stream_id", copy.stream, streams.map((item) => ({ value: String(item.id), label: `${item.name} · ${item.capacity}` })), { required: true }), field("track", tx("common.track"), [
                                                         { value: "GENERAL", label: tx("common.general") },
                                                         { value: "ARTS", label: tx("common.arts") },
                                                         { value: "SCIENCES", label: tx("common.sciences") },

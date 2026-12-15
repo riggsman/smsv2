@@ -44,6 +44,8 @@ from app.modules.branding.router import institution_router as branding_instituti
 from app.modules.branding.router import platform_router as branding_platform_router
 from app.modules.branding.router import public_router as branding_public_router
 from app.modules.branding.storage import start_logo_sync, stop_logo_sync
+from app.modules.numbering.router import institution_router as numbering_institution_router
+from app.modules.numbering.router import platform_router as numbering_platform_router
 from app.modules.documents.router import public_router as documents_public_router
 from app.modules.documents.router import router as documents_router
 from app.modules.academics import router as academics_router
@@ -227,6 +229,8 @@ def create_app() -> FastAPI:
     app.include_router(branding_public_router, prefix="/api/v1/branding", tags=["Branding"])
     app.include_router(branding_platform_router, prefix="/api/v1/platform", tags=["Branding"])
     app.include_router(branding_institution_router, prefix="/api/v1/institution", tags=["Branding"])
+    app.include_router(numbering_institution_router, prefix="/api/v1/institution", tags=["Numbering"])
+    app.include_router(numbering_platform_router, prefix="/api/v1/platform", tags=["Numbering"])
     app.include_router(timetable_router, prefix="/api/v1/timetable", tags=["Timetable"])
     app.include_router(reports_router, prefix="/api/v1/reports", tags=["Reports"])
     app.include_router(university_router, prefix="/api/v1/university", tags=["University"])

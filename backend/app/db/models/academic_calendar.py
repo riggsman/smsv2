@@ -19,6 +19,17 @@ from sqlalchemy.orm import Mapped, mapped_column
 from app.db.base import Base
 
 
+def year_code_for(academic_year: Optional[str]) -> Optional[str]:
+    """26 for 2026-2027; None when the text is not YYYY-YYYY."""
+    text_value = (academic_year or "").strip()
+    head = text_value[:4]
+    return head[2:] if len(text_value) == 9 and head.isdigit() else None
+
+
+def _default_year_code(context) -> Optional[str]:
+    return year_code_for(context.get_current_parameters().get("academic_year"))
+
+
 class AcademicCalendar(Base):
     __tablename__ = "academic_calendars"
 
@@ -27,6 +38,10 @@ class AcademicCalendar(Base):
         Integer, ForeignKey("schools.id", ondelete="CASCADE"), nullable=True
     )
     academic_year: Mapped[str] = mapped_column(String(20), nullable=False)
+    # Two digits used in admission numbers: 26 for 2026-2027.
+    year_code: Mapped[Optional[str]] = mapped_column(
+        String(4), nullable=True, default=_default_year_code
+    )
     academic_year_start_date: Mapped[date] = mapped_column(Date, nullable=False)
     academic_year_end_date: Mapped[date] = mapped_column(Date, nullable=False)
     term_1_start_date: Mapped[Optional[date]] = mapped_column(Date, nullable=True)

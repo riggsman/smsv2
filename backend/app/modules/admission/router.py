@@ -24,6 +24,7 @@ from app.db.models.fees import FeeStructure, Invoice
 from app.db.models.identity import Parent, ParentLink, Student, User
 from app.modules.family_portal.scope import family_student_ids
 from app.modules.notifications.dispatch import notify_payload
+from app.modules.numbering.service import generate_registration_number
 from app.modules.subscriptions.guards import require_downloads_allowed
 from app.schemas.admission import (
     AdmissionDocumentResponse,
@@ -79,13 +80,6 @@ def _profile_values(payload) -> dict:
     return {field: getattr(payload, field, None) for field in PROFILE_FIELDS}
 
 
-async def _generate_registration_number(db: AsyncSession, school_id: int) -> str:
-    count = await db.execute(select(func.count(StudentProfile.id)).where(StudentProfile.school_id == school_id))
-    next_number = (count.scalar() or 0) + 1
-    year = datetime.utcnow().year % 100
-    return f"REG-{year:02d}-{next_number:05d}"
-
-
 async def _create_student_user(
     db: AsyncSession,
     school_id: int,
@@ -121,11 +115,24 @@ async def _create_profile(
     values: dict,
     application_status: str = "SUBMITTED",
     submitted_at: Optional[datetime] = None,
+    *,
+    academic_year: Optional[str] = None,
+    branch_id: Optional[int] = None,
+    academic_unit_id: Optional[int] = None,
 ) -> StudentProfile:
+    number, scope = await generate_registration_number(
+        db,
+        school_id,
+        academic_year=academic_year,
+        branch_id=branch_id,
+        academic_unit_id=academic_unit_id,
+    )
     profile = StudentProfile(
         school_id=school_id,
         student_id=student_id,
-        registration_number=await _generate_registration_number(db, school_id),
+        registration_number=number,
+        branch_id=scope.branch.id if scope.branch else None,
+        academic_unit_id=scope.unit.id if scope.unit else None,
         application_status=application_status,
         submitted_at=submitted_at or datetime.utcnow(),
         **values,
@@ -154,6 +161,9 @@ def _row_to_student_response(row) -> StudentResponse:
     data = {column.name: getattr(student, column.name) for column in student.__table__.columns}
     data.update({
         "registration_number": profile.registration_number if profile else None,
+        "previous_registration_number": profile.previous_registration_number if profile else None,
+        "branch_id": profile.branch_id if profile else None,
+        "academic_unit_id": profile.academic_unit_id if profile else None,
         "application_status": profile.application_status if profile else None,
         "class_name": class_obj.name if class_obj else None,
         "stream_name": stream.name if stream else None,
@@ -216,6 +226,9 @@ async def create_student(
         _profile_values(payload),
         application_status="ACTIVE",
         submitted_at=datetime.utcnow(),
+        academic_year=payload.academic_year,
+        branch_id=payload.branch_id,
+        academic_unit_id=payload.academic_unit_id,
     )
     await db.commit()
     return _row_to_student_response(await _get_student_row(db, school_id, obj.id))
@@ -264,6 +277,7 @@ async def list_students(
             or_(
                 Student.name.ilike(pattern),
                 StudentProfile.registration_number.ilike(pattern),
+                StudentProfile.previous_registration_number.ilike(pattern),
                 StudentProfile.guardian_name.ilike(pattern),
                 StudentProfile.phone.ilike(pattern),
             )
@@ -823,7 +837,15 @@ async def admission_wizard(
     db.add(student)
     await db.flush()
 
-    profile = await _create_profile(db, school_id, student.id, _profile_values(payload))
+    profile = await _create_profile(
+        db,
+        school_id,
+        student.id,
+        _profile_values(payload),
+        academic_year=payload.academic_year,
+        branch_id=payload.branch_id,
+        academic_unit_id=payload.academic_unit_id,
+    )
 
     enrollment = Enrollment(
         school_id=school_id,

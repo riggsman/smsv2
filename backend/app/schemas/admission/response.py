@@ -16,6 +16,9 @@ class StudentResponse(BaseModel):
     created_at: datetime
     updated_at: datetime
     registration_number: Optional[str] = None
+    previous_registration_number: Optional[str] = None
+    branch_id: Optional[int] = None
+    academic_unit_id: Optional[int] = None
     phone: Optional[str] = None
     email: Optional[str] = None
     birth_place: Optional[str] = None
