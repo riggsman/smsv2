@@ -1122,17 +1122,17 @@ async def generate_report_cards(
         )
         if allowed_subjects is not None:
             student_grades = [row for row in student_grades if row[1].subject_id in allowed_subjects]
-        scores: dict[int, List[float]] = {}
+        from app.modules.performance.service import weighted_average_20, weighted_components
+        by_subject: dict[int, list] = {}
         for grade, assessment in student_grades:
-            max_mark = grade.max_mark or assessment.max_mark
-            if not max_mark or max_mark <= 0:
-                continue
-            scores.setdefault(assessment.subject_id, []).append(grade.mark / max_mark * 20)
-        # Each subject counts by its coefficient (1 when unset), as on the performance pages.
-        weighted = [
-            (sum(values) / len(values), coefficients.get(subject_id, 1.0))
-            for subject_id, values in scores.items() if values
-        ]
+            by_subject.setdefault(assessment.subject_id, []).append((grade, assessment))
+        # Subject average as on the report card (sequences 15 + 15, exam 70, total / 5);
+        # each subject then counts by its coefficient (1 when unset).
+        weighted = []
+        for subject_id, pairs in by_subject.items():
+            subject_average = weighted_average_20(weighted_components(pairs))
+            if subject_average is not None:
+                weighted.append((subject_average, coefficients.get(subject_id, 1.0)))
         weight = sum(coefficient for _, coefficient in weighted)
         average = round(sum(value * coefficient for value, coefficient in weighted) / weight, 2) if weight else None
 

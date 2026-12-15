@@ -1,13 +1,14 @@
 """Published report card PDF for a student or parent."""
 
 from io import BytesIO
-from typing import Any
+from typing import Any, Optional
 
 from reportlab.lib import colors
 from reportlab.lib.pagesizes import A4
 from reportlab.lib.styles import getSampleStyleSheet
 from reportlab.lib.units import cm
 from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
+from app.modules.branding.watermark import watermark_page
 
 
 def _esc(value: Any) -> str:
@@ -23,7 +24,7 @@ def _mark(value: Any) -> str:
     return str(value)
 
 
-def render_report_card_pdf(card: dict) -> bytes:
+def render_report_card_pdf(card: dict, logo: Optional[bytes] = None) -> bytes:
     buffer = BytesIO()
     period = "Semester" if card.get("period_type") == "SEMESTER" else "Term"
     title = f"Report card {card.get('academic_year')} {period} {card.get('term')}"
@@ -74,5 +75,5 @@ def render_report_card_pdf(card: dict) -> bytes:
     story.append(Paragraph(f"<b>Grade:</b> {_esc(card.get('mention') or '—')}", styles["Normal"]))
     if card.get("overall_remark"):
         story.append(Paragraph(f"<b>Remark:</b> {_esc(card['overall_remark'])}", styles["Normal"]))
-    doc.build(story)
+    doc.build(story, onFirstPage=watermark_page(logo), onLaterPages=watermark_page(logo))
     return buffer.getvalue()

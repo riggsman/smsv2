@@ -10,7 +10,7 @@ This script creates it, idempotently, with the fixed IDs those scripts use:
     school 5 "Test School"        users 3490 principal, 3491 teacher,
                                    3492 bursar, 3493/3494 students,
                                    3495 owner, 3496 vice principal,
-                                   3497 parent
+                                   3497 parent, 3498 school admin
     teacher 726                   students 626 / 1016
     parent links                  parent 3497 -> students 626 / 1016
     classes Form 1, FORM 2, Upper Sixth, stream A
@@ -27,6 +27,7 @@ on the shared test inbox, so real emails reach one mailbox:
     eyamberigobert2017+teacher@gmail.com / Teacher#2026
     eyamberigobert2017+student@gmail.com / Student#2026
     eyamberigobert2017+parent@gmail.com / Parent#2026
+    eyamberigobert2017+school_admin@gmail.com / password1234
 
 Run inside the api container from /app:
 
@@ -66,7 +67,10 @@ from app.db.models.identity import (
 
 SCHOOL_ID = 5
 SCHOOL_NAME = "Test School"
-SCHOOL_CODE = "TEST-SCHOOL"
+SCHOOL_CODE = "TS-0005"
+LEGACY_SCHOOL_CODE = "TEST-SCHOOL"  # code used by earlier versions of this seed
+SCHOOL_CITY = "Douala"
+SCHOOL_PHONE = "682835503"
 YEAR = "2026-2027"
 
 PRINCIPAL_USER_ID = 3490
@@ -77,6 +81,7 @@ SECOND_STUDENT_USER_ID = 3494
 OWNER_USER_ID = 3495
 VICE_PRINCIPAL_USER_ID = 3496
 PARENT_USER_ID = 3497
+SCHOOL_ADMIN_USER_ID = 3498
 
 TEACHER_ID = 726
 FIRST_STUDENT_ID = 626
@@ -149,6 +154,14 @@ USERS = (
         "eyamberigobert2017+parent@gmail.com",
         "Parent#2026",
     ),
+    (
+        SCHOOL_ADMIN_USER_ID,
+        "SCHOOL_ADMIN",
+        "Test Admin",
+        "SEED_TEST_SCHOOL_SCHOOL_ADMIN_EMAIL",
+        "eyamberigobert2017+school_admin@gmail.com",
+        DEFAULT_PASSWORD,
+    ),
 )
 
 CLASSES = (
@@ -185,6 +198,15 @@ async def _school(session) -> School:
             raise SystemExit(
                 f"Refusing to seed: school {SCHOOL_ID} is '{school.name}', not '{SCHOOL_NAME}'."
             )
+        # Details printed in the document header (address, telephone, code). Only
+        # missing values and the old seed code are filled; edits made in the app stay.
+        if school.code in (None, "", LEGACY_SCHOOL_CODE):
+            school.code = SCHOOL_CODE
+        if not school.city:
+            school.city = SCHOOL_CITY
+        if not school.phone:
+            school.phone = SCHOOL_PHONE
+        await session.flush()
         return school
 
     occupied = await session.scalar(
@@ -199,7 +221,8 @@ async def _school(session) -> School:
         id=SCHOOL_ID,
         name=SCHOOL_NAME,
         section="EN",
-        city="Douala",
+        city=SCHOOL_CITY,
+        phone=SCHOOL_PHONE,
         status="ACTIVE",
         code=SCHOOL_CODE,
         language="EN",
@@ -286,6 +309,18 @@ async def _teacher(session, user: User) -> Teacher:
     if teacher is not None:
         if teacher.school_id != SCHOOL_ID:
             raise SystemExit(f"Teacher {TEACHER_ID} exists outside school {SCHOOL_ID}.")
+        if teacher.user_id != user.id:
+            # The teacher login needs this profile, or the teacher portal finds no
+            # classes ("Teacher profile not found"). Relink it to the demo teacher.
+            owner = await session.scalar(select(Teacher).where(Teacher.user_id == user.id))
+            if owner is not None:
+                raise SystemExit(
+                    f"User {user.id} is already teacher {owner.id}; expected teacher {TEACHER_ID}."
+                )
+            print(f"  relink teacher {TEACHER_ID} from user {teacher.user_id} to {user.email}")
+            teacher.user_id = user.id
+            teacher.email = user.email
+            await session.flush()
         return teacher
 
     owner = await session.scalar(select(Teacher).where(Teacher.user_id == user.id))

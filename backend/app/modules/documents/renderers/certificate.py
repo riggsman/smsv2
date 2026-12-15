@@ -20,6 +20,7 @@ from reportlab.lib.utils import ImageReader
 from reportlab.pdfgen import canvas as pdf_canvas
 from reportlab.platypus import Paragraph
 
+from app.modules.branding.watermark import draw_watermark
 from app.modules.documents.common import (
     GOLD,
     GOLD_DARK,
@@ -137,6 +138,7 @@ def render_certificate(branding: Branding, data: dict, qr_value: Optional[str] =
     if right:
         c.drawImage(right, WIDTH - corner, HEIGHT - corner, corner, corner, mask="auto", preserveAspectRatio=True)
 
+    draw_watermark(c, branding.logo, WIDTH, HEIGHT)  # washed-out school logo behind the text
     badge = _asset("badge.png")
     if badge:
         c.drawImage(badge, 20 * mm, HEIGHT - 60 * mm, 40 * mm, 40 * mm, mask="auto", preserveAspectRatio=True)

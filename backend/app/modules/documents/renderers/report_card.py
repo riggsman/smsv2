@@ -20,7 +20,13 @@ from app.modules.documents.common import (
     pick,
     styles,
 )
-from app.modules.documents.renderers.base import build_pdf, content_width, footer_painter, grid_table, school_header
+from app.modules.documents.renderers.base import (
+    build_pdf,
+    content_width,
+    footer_painter,
+    grid_table,
+    school_header,
+)
 
 MARGIN = 12 * mm
 
@@ -76,8 +82,64 @@ def _student_block(data: dict, lang: str, st: dict, width: float) -> list:
     return [_section(pick(lang, "STUDENT INFORMATION", "INFORMATIONS DE L'ÉLÈVE"), st, width), _pairs(rows, st, width)]
 
 
+def _points(part: dict | None) -> str:
+    return fmt_number(part["points"]) if part else "—"
+
+
 def _results_table(data: dict, lang: str, st: dict, width: float) -> Table:
     university = data.get("university")
+    if university:
+        return _university_table(data, lang, st, width)
+    sums = data.get("sums") or {}
+    numbers = list(data.get("sequence_numbers") or [])
+    first = f"{pick(lang, 'Seq', 'Séq')} {numbers[0] if numbers else 1}"
+    second = f"{pick(lang, 'Seq', 'Séq')} {numbers[1] if len(numbers) > 1 else (numbers[0] + 1 if numbers else 2)}"
+    head = [
+        pick(lang, "Subject", "Matière"),
+        pick(lang, "Code", "Code"),
+        pick(lang, "Coef.", "Coef."),
+        f"{first} /15",
+        f"{second} /15",
+        pick(lang, "Exam /70", "Examen /70"),
+        pick(lang, "Total /100", "Total /100"),
+        pick(lang, "Grade", "Cote"),
+        pick(lang, "Remark", "Appréciation"),
+    ]
+    widths = [0.21, 0.12, 0.06, 0.08, 0.08, 0.09, 0.09, 0.07, 0.20]
+    rows = [[Paragraph(esc(h), st["head_cell"]) for h in head]]
+    for subject in data["subjects"]:
+        rows.append([
+            Paragraph(esc(subject["name"]), st["cell"]),
+            Paragraph(esc(subject.get("code") or "—"), st["cell_center"]),
+            Paragraph(fmt_number(subject.get("coefficient"), 1).rstrip("0").rstrip("."), st["cell_center"]),
+            Paragraph(_points(subject.get("seq1")), st["cell_center"]),
+            Paragraph(_points(subject.get("seq2")), st["cell_center"]),
+            Paragraph(_points(subject.get("exam")), st["cell_center"]),
+            Paragraph(f"<b>{_points(subject.get('total'))}</b>", st["cell_center"]),
+            Paragraph(esc(subject.get("grade") or "—"), st["cell_center"]),
+            Paragraph(esc(subject.get("remark") or ""), st["cell"]),
+        ])
+    if not data["subjects"]:
+        rows.append([Paragraph(pick(lang, "No published results.", "Aucun résultat publié."), st["cell"])] + [""] * (len(head) - 1))
+    rows.append([
+        Paragraph(f"<b>{pick(lang, 'TOTAL (marks × coef)', 'TOTAL (notes × coef)')}</b>", st["cell"]),
+        "",
+        Paragraph(f"<b>{fmt_number(data.get('coefficient_total'), 1).rstrip('0').rstrip('.')}</b>", st["cell_center"]),
+        *[
+            Paragraph(f"<b>{fmt_number(sums.get(part)) if sums.get(part) is not None else '—'}</b>", st["cell_center"])
+            for part in ("seq1", "seq2", "exam", "total")
+        ],
+        "",
+        Paragraph(f"<b>{esc(data.get('average_remark') or '')}</b>", st["cell"]),
+    ])
+    extra = [("BACKGROUND", (0, -1), (-1, -1), GREEN_FILL), ("SPAN", (0, -1), (1, -1))]
+    if not data["subjects"]:
+        extra.append(("SPAN", (0, 1), (-1, 1)))
+    return grid_table(rows, [w * width for w in widths], accent=GREEN, header_fill=GREEN_FILL, extra=extra)
+
+
+def _university_table(data: dict, lang: str, st: dict, width: float) -> Table:
+    university = True
     head = [
         pick(lang, "Subject", "Matière"),
         pick(lang, "Code", "Code"),
@@ -87,10 +149,8 @@ def _results_table(data: dict, lang: str, st: dict, width: float) -> Table:
         pick(lang, "Grade", "Cote"),
         pick(lang, "Remark", "Appréciation"),
     ]
-    widths = [0.25, 0.13, 0.07, 0.10, 0.12, 0.08, 0.25]
-    if university:
-        head.insert(3, pick(lang, "Credits", "Crédits"))
-        widths = [0.23, 0.13, 0.07, 0.08, 0.10, 0.11, 0.08, 0.20]
+    head.insert(3, pick(lang, "Credits", "Crédits"))
+    widths = [0.23, 0.13, 0.07, 0.08, 0.10, 0.11, 0.08, 0.20]
     rows = [[Paragraph(esc(h), st["head_cell"]) for h in head]]
     for subject in data["subjects"]:
         line = [
@@ -102,8 +162,7 @@ def _results_table(data: dict, lang: str, st: dict, width: float) -> Table:
             Paragraph(esc(subject.get("grade") or "—"), st["cell_center"]),
             Paragraph(esc(subject.get("remark") or ""), st["cell"]),
         ]
-        if university:
-            line.insert(3, Paragraph(str(subject.get("credits") or 0), st["cell_center"]))
+        line.insert(3, Paragraph(str(subject.get("credits") or 0), st["cell_center"]))
         rows.append(line)
     if not data["subjects"]:
         rows.append([Paragraph(pick(lang, "No published results.", "Aucun résultat publié."), st["cell"])] + [""] * (len(head) - 1))
@@ -133,6 +192,11 @@ def _summary(data: dict, lang: str, st: dict, width: float) -> list:
     rank_text = f"{ordinal(rank, lang)} / {total}" if rank and total else (ordinal(rank, lang) if rank else "—")
     rows = [
         (pick(lang, "Average /20", "Moyenne /20"), fmt_number(data.get("average"))),
+        (
+            pick(lang, "Total marks × coef", "Total notes × coef"),
+            f"{fmt_number((data.get('sums') or {}).get('total'))} / {fmt_number((data.get('coefficient_total') or 0) * 100, 0)}",
+        ),
+        (pick(lang, "Class average /20", "Moyenne de la classe /20"), fmt_number(data.get("class_average"))),
         (label("rank", lang), rank_text),
         (pick(lang, "Mention", "Mention"), data.get("average_remark")),
         (pick(lang, "School days", "Jours de classe"), str(attendance.get("school_days") or attendance.get("total", 0))),
@@ -204,13 +268,11 @@ def report_card_story(branding: Branding, data: dict, qr_value: Optional[str]) -
     lang = branding.language
     st = styles()
     width = content_width(A4, MARGIN)
-    period_word = pick(lang, "SEMESTER", "SEMESTRE") if data.get("period_type") == "SEMESTER" else pick(lang, "TERM", "TRIMESTRE")
-    title = pick(lang, "REPORT CARD", "BULLETIN DE NOTES")
+    title = pick(lang, "ACADEMIC REPORT CARD", "BULLETIN SCOLAIRE")
     story: list = [
         school_header(branding, st, width, accent=GREEN, qr_value=qr_value),
         Spacer(1, 3 * mm),
         Paragraph(f'<font color="{GREEN.hexval()}">{title}</font>', st["title"]),
-        Paragraph(f"{period_word} {data.get('term')} · {esc(data.get('academic_year'))}", st["center"]),
         Spacer(1, 3 * mm),
     ]
     story += _student_block(data, lang, st, width)

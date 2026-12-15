@@ -101,24 +101,55 @@ def _component_label(assessment: Assessment, counters: dict) -> str:
     return "Exam"
 
 
-def _course_block(subject: Subject, graded: list[tuple[Grade, Assessment]], scale_rules, gpa_rules) -> dict:
+# Secondary term mark: the term's sequences share 30 points (15 + 15) and the exam 70,
+# so the subject total is out of 100 and its /20 average is that total divided by 5.
+EXAM_POINTS = 70.0
+CONTINUOUS_POINTS = 30.0
+
+
+def weighted_components(graded: list[tuple[Grade, Assessment]]) -> list[dict]:
+    """Each mark with the points it carries. Without both an exam and continuous marks,
+    every mark simply counts by its own maximum."""
     ordered = sorted(graded, key=lambda pair: (TYPE_ORDER.get(pair[1].type, 9), pair[1].date, pair[1].sequence or 0))
+    rows = []
+    for grade, assessment in ordered:
+        max_mark = grade.max_mark or assessment.max_mark
+        if not max_mark or max_mark <= 0:
+            continue
+        rows.append((grade, assessment, float(max_mark)))
+    exams = [row for row in rows if row[1].type == "EXAM"]
+    continuous = [row for row in rows if row[1].type != "EXAM"]
+    split = bool(exams) and bool(continuous)
     counters: dict = {}
     components = []
-    total_mark = 0.0
-    total_max = 0.0
-    for grade, assessment in ordered:
+    for grade, assessment, max_mark in rows:
+        if split:
+            out_of = EXAM_POINTS / len(exams) if assessment.type == "EXAM" else CONTINUOUS_POINTS / len(continuous)
+        else:
+            out_of = max_mark
         components.append({
             "label": _component_label(assessment, counters),
             "type": assessment.type,
+            "sequence": assessment.sequence,
             "mark": grade.mark,
             "max_mark": grade.max_mark,
+            "out_of": round(out_of, 2),
+            "points": round(grade.mark / max_mark * out_of, 2),
         })
-        total_mark += grade.mark
-        total_max += grade.max_mark
+    return components
 
-    total_percent = round(total_mark / total_max * 100, 2) if total_max > 0 else None
-    average_20 = round(total_percent / 5, 2) if total_percent is not None else None
+
+def weighted_average_20(components: list[dict]) -> Optional[float]:
+    out_of = sum(c["out_of"] for c in components)
+    if out_of <= 0:
+        return None
+    return round(sum(c["points"] for c in components) / out_of * 20, 2)
+
+
+def _course_block(subject: Subject, graded: list[tuple[Grade, Assessment]], scale_rules, gpa_rules) -> dict:
+    components = weighted_components(graded)
+    average_20 = weighted_average_20(components)
+    total_percent = round(average_20 * 5, 2) if average_20 is not None else None
     scale_rule = _match_rule(scale_rules, average_20) if average_20 is not None else None
     gpa_rule = _match_rule(gpa_rules, total_percent) if total_percent is not None else None
     return {
@@ -129,6 +160,8 @@ def _course_block(subject: Subject, graded: list[tuple[Grade, Assessment]], scal
         "coefficient": float(subject.coefficient or 1),
         "components": components,
         "total_percent": total_percent,
+        "total_points": round(sum(c["points"] for c in components), 2) if components else None,
+        "total_out_of": round(sum(c["out_of"] for c in components), 2) if components else None,
         "average_20": average_20,
         **_scale_values(scale_rule),
         "grade_point": gpa_rule.grade_point if gpa_rule else None,

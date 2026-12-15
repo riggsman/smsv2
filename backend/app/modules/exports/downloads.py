@@ -11,6 +11,7 @@ from reportlab.lib.pagesizes import A4, landscape
 from reportlab.lib.styles import getSampleStyleSheet
 from reportlab.lib.units import mm
 from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
+from app.modules.branding.watermark import watermark_page
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.models.downloads import DownloadEvent
@@ -65,10 +66,12 @@ async def record_download(
     await db.commit()
 
 
-def render_table(title: str, columns: Sequence[str], rows: Sequence[Sequence], file_format: str) -> tuple[bytes, str]:
+def render_table(
+    title: str, columns: Sequence[str], rows: Sequence[Sequence], file_format: str, logo: Optional[bytes] = None
+) -> tuple[bytes, str]:
     """Build the file in memory. The bytes are the HTTP body and are not saved."""
     if file_format == "pdf":
-        return _pdf(title, columns, rows), "application/pdf"
+        return _pdf(title, columns, rows, logo), "application/pdf"
     return _csv(columns, rows), "text/csv; charset=utf-8"
 
 
@@ -110,7 +113,7 @@ def _csv(columns: Sequence[str], rows: Sequence[Sequence]) -> bytes:
     return ("\ufeff" + buffer.getvalue()).encode("utf-8")
 
 
-def _pdf(title: str, columns: Sequence[str], rows: Sequence[Sequence]) -> bytes:
+def _pdf(title: str, columns: Sequence[str], rows: Sequence[Sequence], logo: Optional[bytes] = None) -> bytes:
     buffer = BytesIO()
     wide = len(columns) > 6
     document = SimpleDocTemplate(
@@ -136,9 +139,9 @@ def _pdf(title: str, columns: Sequence[str], rows: Sequence[Sequence]) -> bytes:
         ("LEFTPADDING", (0, 0), (-1, -1), 3),
         ("RIGHTPADDING", (0, 0), (-1, -1), 3),
     ]))
-    document.build([
-        Paragraph(title, styles["Title"]),
-        Spacer(1, 8),
-        table,
-    ])
+    document.build(
+        [Paragraph(title, styles["Title"]), Spacer(1, 8), table],
+        onFirstPage=watermark_page(logo),
+        onLaterPages=watermark_page(logo),
+    )
     return buffer.getvalue()

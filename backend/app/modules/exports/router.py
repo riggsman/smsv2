@@ -22,6 +22,7 @@ from app.db.models.fees import Invoice
 from app.db.models.identity import InstitutionMembership, Student, Teacher, User
 from app.db.models.inventory import InventoryItem, InventoryPurchase, OperationalExpense
 from app.db.models.teachers import FormMaster, TeacherAssignment
+from app.modules.branding.watermark import school_logo
 from app.modules.exports.downloads import (
     RESOURCE_PROPRIETOR_REPORT,
     attachment,
@@ -628,7 +629,8 @@ async def export_report(
         )
         await refuse_download(db, access)
     title, columns, rows = await build_report(db, school_id, report_id, year, term)
-    body, media_type = render_table(title, columns, rows, file_format)
+    logo = await school_logo(db, school_id) if file_format == "pdf" else None
+    body, media_type = render_table(title, columns, rows, file_format, logo)
     await record_download(
         db,
         school_id=school_id,

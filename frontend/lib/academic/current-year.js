@@ -19,14 +19,16 @@ export async function readInstitutionAcademicYears() {
             : [];
         const current = (body?.academic_year || "").trim();
         const academicYear = /^\d{4}-\d{4}$/.test(current) ? current : "";
+        // The marked current year is the only one shown. Without one, offer every year
+        // that has records, newest first, so the selector is never empty.
         return {
-            years: academicYear ? [academicYear] : [],
+            years: academicYear ? [academicYear] : years,
             catalog: years,
-            academic_year: academicYear,
+            academic_year: academicYear, // only the year marked current; callers fall back to years[0]
         };
     }
     catch {
-        return { years: [], academic_year: "" };
+        return { years: [], catalog: [], academic_year: "" };
     }
 }
 

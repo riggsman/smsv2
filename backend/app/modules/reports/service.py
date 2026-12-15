@@ -3,13 +3,14 @@ import uuid
 from datetime import datetime, timedelta, timezone
 from io import BytesIO, StringIO
 from pathlib import Path
-from typing import Any, Iterable, Sequence
+from typing import Any, Iterable, Optional, Sequence
 
 from fastapi import HTTPException
 from reportlab.lib import colors
 from reportlab.lib.pagesizes import A4
 from reportlab.lib.styles import getSampleStyleSheet
 from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
+from app.modules.branding.watermark import watermark_page
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.models.reports import ReportExport
@@ -38,7 +39,7 @@ def _csv_bytes(columns: Sequence[str], rows: Iterable[Sequence[Any]]) -> bytes:
     return buffer.getvalue().encode("utf-8-sig")
 
 
-def _pdf_bytes(title: str, columns: Sequence[str], rows: Iterable[Sequence[Any]]) -> bytes:
+def _pdf_bytes(title: str, columns: Sequence[str], rows: Iterable[Sequence[Any]], logo: Optional[bytes] = None) -> bytes:
     buffer = BytesIO()
     document = SimpleDocTemplate(buffer, pagesize=A4, title=title)
     styles = getSampleStyleSheet()
@@ -52,11 +53,11 @@ def _pdf_bytes(title: str, columns: Sequence[str], rows: Iterable[Sequence[Any]]
         ("GRID", (0, 0), (-1, -1), 0.25, colors.HexColor("#9ca3af")),
         ("VALIGN", (0, 0), (-1, -1), "TOP"),
     ]))
-    document.build([
-        Paragraph(title.replace("_", " ").title(), styles["Title"]),
-        Spacer(1, 12),
-        table,
-    ])
+    document.build(
+        [Paragraph(title.replace("_", " ").title(), styles["Title"]), Spacer(1, 12), table],
+        onFirstPage=watermark_page(logo),
+        onLaterPages=watermark_page(logo),
+    )
     return buffer.getvalue()
 
 
@@ -82,7 +83,9 @@ async def create_report_export(
     if export_format == "CSV":
         content = _csv_bytes(columns, rows)
     else:
-        content = _pdf_bytes(report_type, columns, rows)
+        from app.modules.branding.watermark import school_logo
+
+        content = _pdf_bytes(report_type, columns, rows, await school_logo(db, school_id))
     destination.write_bytes(content)
 
     export = ReportExport(

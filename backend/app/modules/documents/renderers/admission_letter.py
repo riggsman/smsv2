@@ -14,6 +14,7 @@ from reportlab.lib.units import mm
 from reportlab.pdfgen import canvas as pdf_canvas
 from reportlab.platypus import Frame, Paragraph, Spacer, Table, TableStyle
 
+from app.modules.branding.watermark import draw_watermark
 from app.modules.documents.common import (
     BLUE,
     INK,
@@ -212,6 +213,7 @@ def render_admission_letter(branding: Branding, data: dict, qr_value: Optional[s
     c = pdf_canvas.Canvas(buffer, pagesize=A4)
     c.setTitle(f"{title.title()} - {data['student_name']}")
     c.setAuthor(branding.name)
+    draw_watermark(c, branding.logo, *A4)  # washed-out school logo behind the letter
     _header(c, branding)
     reference = data.get("reference") or ""
     _footer(c, branding, qr_value, reference)

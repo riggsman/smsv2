@@ -3,7 +3,8 @@
 Runs after ``seed_academic_year`` (which creates the marks) and makes the two
 demonstration students ready for a report card demo:
 
-- the 2026-2027 calendar with its three term dates;
+- the 2026-2027 calendar with its three term dates, and 2026-2027 as the
+  school's current year when it has none;
 - believable ages: the Form 1 student is 12 and the Upper Sixth student is 17;
 - subject coefficients in the Cameroon anglophone (GCE) style. The GCE Board
   grades each paper on its own; these are the school's weights for averages:
@@ -47,6 +48,7 @@ from app.db.models.enrollment import Enrollment, StudentSubjectRegistration
 from app.db.models.identity import School, Student
 from app.db.models.teachers import TeacherAssignment
 from app.modules.academic_calendar.school_days import school_dates
+from app.modules.access.academic_year import read_school_academic_year, write_school_academic_year
 
 SCHOOL_ID = 5
 YEAR = "2026-2027"
@@ -136,6 +138,11 @@ async def _calendar(session, notes: list[str]) -> None:
             setattr(calendar, f"term_{term}_start_date", start)
             setattr(calendar, f"term_{term}_end_date", end)
             notes.append(f"term {term} dates")
+    # Pages filter by the institution's current year. Set it only when the school has
+    # none, so a year chosen later in the settings is kept.
+    if await read_school_academic_year(session, SCHOOL_ID) is None:
+        await write_school_academic_year(session, SCHOOL_ID, YEAR, PRINCIPAL_USER_ID)
+        notes.append(f"current academic year {YEAR}")
 
 
 async def _students(session, notes: list[str]) -> None:

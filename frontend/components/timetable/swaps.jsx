@@ -92,7 +92,7 @@ export function TeacherSwaps({ academicYear }) {
             _jsxs("form", { className: "grid gap-3 md:grid-cols-2", onSubmit: requestSwap, children: [
                 _jsxs("div", { children: [
                     _jsx(Label, { children: "Your slot" }),
-                    _jsx("select", { className: "mt-1 w-full rounded-md border px-3 py-2", value: entryId, onChange: (event) => setEntryId(event.target.value), required: true, children: [
+                    _jsxs("select", { className: "mt-1 w-full rounded-md border px-3 py-2", value: entryId, onChange: (event) => setEntryId(event.target.value), required: true, children: [
                         _jsx("option", { value: "", children: "Select" }),
                         mine.map((slot) => _jsx("option", { value: slot.id, children: label(slot) }, slot.id)),
                     ] }),
@@ -102,7 +102,7 @@ export function TeacherSwaps({ academicYear }) {
                 _jsx("div", { className: "flex items-end", children: _jsx(Button, { type: "button", variant: "outline", onClick: lookup, children: "Find their slots" }) }),
                 _jsxs("div", { className: "md:col-span-2", children: [
                     _jsx(Label, { children: "Their slot" }),
-                    _jsx("select", { className: "mt-1 w-full rounded-md border px-3 py-2", value: counterpartId, onChange: (event) => setCounterpartId(event.target.value), required: true, children: [
+                    _jsxs("select", { className: "mt-1 w-full rounded-md border px-3 py-2", value: counterpartId, onChange: (event) => setCounterpartId(event.target.value), required: true, children: [
                         _jsx("option", { value: "", children: targets.length ? "Select" : "Look up a teacher first" }),
                         targets.map((slot) => _jsx("option", { value: slot.id, children: label(slot) }, slot.id)),
                     ] }),

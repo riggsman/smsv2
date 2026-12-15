@@ -13,7 +13,10 @@ function shouldSkip(node) {
     const element = node.nodeType === Node.ELEMENT_NODE ? node : node.parentElement;
     if (!element)
         return false;
-    return Boolean(element.closest("script, style, [data-no-translate], [translate='no']"));
+    // <html translate="no"> only turns off the browser's page translator; the app still
+    // translates its own text, so the page-level flag is not a reason to skip.
+    const blocked = element.closest("script, style, [data-no-translate], [translate='no']");
+    return Boolean(blocked && blocked !== document.documentElement);
 }
 function translateElement(element, language) {
     for (const attribute of translatedAttributes) {

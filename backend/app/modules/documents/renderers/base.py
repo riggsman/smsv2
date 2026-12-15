@@ -12,6 +12,7 @@ from reportlab.lib.styles import ParagraphStyle
 from reportlab.lib.units import mm
 from reportlab.platypus import Image, Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
 
+from app.modules.branding.watermark import draw_watermark
 from app.modules.documents.common import (
     INK,
     MUTED,
@@ -50,12 +51,16 @@ def school_header(
     lines = [Paragraph(esc(branding.name.upper()), name_style)]
     if branding.motto:
         lines.append(Paragraph(f"<i>{esc(branding.motto)}</i>", st["center"]))
-    if branding.location:
-        lines.append(Paragraph(esc(branding.location), st["small_center"]))
-    if branding.contact_line:
-        lines.append(Paragraph(esc(branding.contact_line), st["small_center"]))
-    if branding.code:
-        lines.append(Paragraph(f"Code: {esc(branding.code)}", st["small_center"]))
+    english = branding.language == "EN"
+    details = (
+        ("Address" if english else "Adresse", branding.location),
+        ("Telephone" if english else "Téléphone", branding.phone),
+        ("Email" if english else "E-mail", branding.email),
+        ("Code", branding.code),
+    )
+    for caption, value in details:
+        if value:
+            lines.append(Paragraph(f"{caption}: {esc(value)}", st["small_center"]))
 
     right = QrFlowable(qr_value, logo_size, label("verify", branding.language)) if qr_value else Spacer(logo_size, logo_size)
     table = Table(
@@ -103,6 +108,8 @@ def footer_painter(branding: Branding, reference: Optional[str]) -> Callable:
     lang = branding.language
 
     def paint(canvas, doc):
+        # The school logo, washed out (see branding.watermark.WASH), behind every page.
+        draw_watermark(canvas, branding.logo, *doc.pagesize)
         canvas.saveState()
         canvas.setFont("Helvetica", 7)
         canvas.setFillColor(MUTED)

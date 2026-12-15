@@ -1,12 +1,15 @@
 <!DOCTYPE html>
-<html lang="fr" class="h-full">
+<html lang="fr" class="h-full" translate="no">
   <head>
     <meta charset="UTF-8" />
+    <!-- The app translates itself (EN/FR). Browser page translation rewrites the DOM
+         React manages and crashes it ("removeChild ... not a child of this node"). -->
+    <meta name="google" content="notranslate" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>CBS - School Management System</title>
   </head>
   <body class="font-sans antialiased h-full bg-gray-50">
-    <div id="root"></div>
+    <div id="root" class="notranslate"></div>
     <script type="module" src="/main.jsx"></script>
   </body>
 </html>

@@ -15,6 +15,7 @@ from app.core.security import get_current_user
 from app.core.tenant import get_tenant_context
 from app.db.models.identity import Parent, ParentLink, Student
 from app.modules.subscriptions.guards import require_downloads_allowed
+from app.modules.branding.watermark import school_logo
 from app.modules.transcripts.pdf import render_result_slip_pdf
 from app.modules.transcripts.service import build_result_slip, build_transcript
 from app.schemas.transcripts import ResultSlipResponse, TranscriptResponse
@@ -115,7 +116,7 @@ async def get_result_slip_pdf(
     """Result slip as PDF. Requires an academic calendar (409 otherwise)."""
     await _authorize_student_scope(db, tenant["school_id"], current_user, student_id)
     slip = await build_result_slip(db, tenant["school_id"], student_id, academic_year, term)
-    pdf = render_result_slip_pdf(slip)
+    pdf = render_result_slip_pdf(slip, await school_logo(db, tenant["school_id"]))
     return Response(
         content=pdf,
         media_type="application/pdf",

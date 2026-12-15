@@ -46,22 +46,78 @@ async function noteMaintenance(status, body) {
     const { reportMaintenance } = await import("@/lib/maintenance");
     reportMaintenance(toMessage(body.error?.message));
 }
+const SESSION_FREE_PATHS = ["/auth/login", "/auth/refresh", "/auth/register"];
+let renewal = null;
+async function authStore() {
+    return (await import("@/lib/store/auth")).useAuthStore;
+}
+/** Swap an expired access token for a new one. One renewal at a time; false when it fails. */
+function renewSession() {
+    if (renewal)
+        return renewal;
+    renewal = (async () => {
+        const store = await authStore();
+        const { refreshToken, user, setSession } = store.getState();
+        if (!refreshToken)
+            return false;
+        try {
+            const res = await fetch(`${API_URL}/auth/refresh`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ refresh_token: refreshToken }),
+            });
+            if (!res.ok)
+                return false;
+            const body = await res.json();
+            if (!body?.access_token)
+                return false;
+            setSession(body.access_token, body.refresh_token || refreshToken, user);
+            document.cookie = `access_token=${body.access_token}; path=/; max-age=86400; sameSite=lax`;
+            return true;
+        }
+        catch {
+            return false;
+        }
+    })();
+    renewal.finally(() => { renewal = null; });
+    return renewal;
+}
+/** The session cannot be renewed: sign out and go to the login page instead of showing empty pages. */
+async function endSession() {
+    const store = await authStore();
+    store.getState().clearSession();
+    document.cookie = "access_token=; path=/; max-age=0; sameSite=lax";
+    if (typeof window !== "undefined" && !window.location.pathname.startsWith("/login"))
+        window.location.replace("/login");
+}
+/** fetch with the session token; on 401 renew the session once and retry. */
+async function sessionFetch(input, init, baseHeaders) {
+    const path = input.toString().replace(API_URL, "");
+    const send = async () => {
+        const { accessToken } = (await authStore()).getState();
+        const headers = { ...baseHeaders };
+        if (accessToken)
+            headers["Authorization"] = `Bearer ${accessToken}`;
+        Object.assign(headers, await tenantScopeHeaders(), init?.headers || {});
+        return { res: await fetch(`${API_URL}${path}`, { ...init, headers }), hadToken: Boolean(accessToken) };
+    };
+    let { res, hadToken } = await send();
+    if (res.status === 401 && hadToken && !SESSION_FREE_PATHS.some((free) => path.startsWith(free))) {
+        if (await renewSession())
+            ({ res } = await send());
+        if (res.status === 401)
+            await endSession();
+    }
+    return res;
+}
 async function request(input, init) {
-    const { accessToken } = (await import("@/lib/store/auth")).useAuthStore.getState();
-    const headers = init?.body instanceof FormData
+    const baseHeaders = init?.body instanceof FormData
         ? { ...(init?.headers || {}) }
         : {
             "Content-Type": "application/json",
             ...(init?.headers || {}),
         };
-    if (accessToken) {
-        headers["Authorization"] = `Bearer ${accessToken}`;
-    }
-    Object.assign(headers, await tenantScopeHeaders(), init?.headers || {});
-    const res = await fetch(`${API_URL}${input.toString().replace(API_URL, "")}`, {
-        ...init,
-        headers,
-    });
+    const res = await sessionFetch(input, init, baseHeaders);
     if (!res.ok) {
         const body = (await res.json().catch(() => null)) || {};
         await noteMaintenance(res.status, body);
@@ -74,12 +130,7 @@ async function request(input, init) {
     return (await res.json());
 }
 async function fetchBlob(path, init) {
-    const { accessToken } = (await import("@/lib/store/auth")).useAuthStore.getState();
-    const headers = { ...(init?.headers || {}) };
-    if (accessToken)
-        headers.Authorization = `Bearer ${accessToken}`;
-    Object.assign(headers, await tenantScopeHeaders(), init?.headers || {});
-    const res = await fetch(`${API_URL}${path.toString().replace(API_URL, "")}`, { ...init, headers });
+    const res = await sessionFetch(path, init, { ...(init?.headers || {}) });
     if (!res.ok) {
         const body = (await res.json().catch(() => null)) || {};
         await noteMaintenance(res.status, body);

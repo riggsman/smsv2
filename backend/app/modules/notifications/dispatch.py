@@ -255,6 +255,9 @@ async def dispatch_channel(
         pdf_buffer = BytesIO()
         c = pdf_canvas.Canvas(pdf_buffer, pagesize=letter)
         _, height = letter
+        from app.modules.branding.watermark import draw_watermark, school_logo
+
+        draw_watermark(c, await school_logo(db, school_id), *letter)  # school logo behind the receipt
         vars_ = variables or {}
         c.setFont("Helvetica-Bold", 20)
         c.drawString(1 * inch, height - 1 * inch, "RECEIPT")

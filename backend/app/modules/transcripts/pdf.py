@@ -1,13 +1,14 @@
 """PDF rendering for result slips and transcripts (reportlab)."""
 
 from io import BytesIO
-from typing import Any
+from typing import Any, Optional
 
 from reportlab.lib import colors
 from reportlab.lib.pagesizes import A4
 from reportlab.lib.styles import getSampleStyleSheet
 from reportlab.lib.units import cm
 from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
+from app.modules.branding.watermark import watermark_page
 
 HEADER_STYLE = [
     ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#e5e7eb")),
@@ -34,7 +35,8 @@ def _subject_table(subjects: list[dict]) -> Table:
     return table
 
 
-def render_result_slip_pdf(slip: dict) -> bytes:
+def render_result_slip_pdf(slip: dict, logo: Optional[bytes] = None) -> bytes:
+    """``logo``: the school logo, drawn washed out behind every page."""
     buffer = BytesIO()
     doc = SimpleDocTemplate(buffer, pagesize=A4, title=f"Result slip {slip['student_name']}")
     styles = getSampleStyleSheet()
@@ -66,11 +68,11 @@ def render_result_slip_pdf(slip: dict) -> bytes:
             f"<b>Remark / Appréciation:</b> {remark.get('remark_en') or ''} / {remark.get('remark_fr') or ''}",
             styles["Normal"],
         ))
-    doc.build(story)
+    doc.build(story, onFirstPage=watermark_page(logo), onLaterPages=watermark_page(logo))
     return buffer.getvalue()
 
 
-def render_transcript_pdf(transcript: dict) -> bytes:
+def render_transcript_pdf(transcript: dict, logo: Optional[bytes] = None) -> bytes:
     buffer = BytesIO()
     doc = SimpleDocTemplate(buffer, pagesize=A4, title=f"Transcript {transcript['student_name']}")
     styles = getSampleStyleSheet()
@@ -95,5 +97,5 @@ def render_transcript_pdf(transcript: dict) -> bytes:
             ))
             story.append(_subject_table(period["subjects"]))
             story.append(Spacer(1, 0.3 * cm))
-    doc.build(story)
+    doc.build(story, onFirstPage=watermark_page(logo), onLaterPages=watermark_page(logo))
     return buffer.getvalue()
