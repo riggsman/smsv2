@@ -84,7 +84,7 @@ async def get_transcript_pdf(
 
     await _authorize_student_scope(db, tenant["school_id"], current_user, student_id)
     return await transcript_document(
-        student_id, inline=True, db=db, current_user=current_user, tenant=tenant
+        student_id, inline=True, language=None, db=db, current_user=current_user, tenant=tenant
     )
 
 

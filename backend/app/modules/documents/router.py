@@ -65,6 +65,15 @@ def _role(user: dict) -> str:
     return user.get("role") or ""
 
 
+def _language(user: dict, requested: Optional[str] = None) -> Optional[str]:
+    """Document language: an explicit ?language=, else the user's preferred language.
+
+    None falls back to the school's language in load_branding.
+    """
+    value = (requested or user.get("language") or "").strip().upper()
+    return value if value in ("EN", "FR") else None
+
+
 async def _family_scope(db: AsyncSession, school_id: int, user: dict, student_id: Optional[int]) -> None:
     """Students and parents may only reach their own (or their verified child's) records."""
     allowed = await family_student_ids(db, school_id, user)
@@ -171,6 +180,7 @@ async def admission_letter(
     program: Optional[str] = Query(None, max_length=120),
     academic_year: Optional[str] = Query(None, max_length=20),
     inline: bool = Query(False),
+    language: Optional[str] = Query(None, pattern="^(EN|FR)$"),
     db: AsyncSession = Depends(get_db),
     current_user: dict = Depends(get_current_user),
     tenant: dict = Depends(get_tenant_context),
@@ -178,7 +188,7 @@ async def admission_letter(
     school_id = tenant["school_id"]
     await _authorize(db, school_id, current_user, ISSUERS, student_id)
     student = await loaders.load_student(db, school_id, student_id)
-    branding = await loaders.load_branding(db, school_id)
+    branding = await loaders.load_branding(db, school_id, _language(current_user, language))
     facts = await loaders.student_facts(db, school_id, student, academic_year)
     filename = f"admission-letter-{_slug(student.name)}.pdf"
     access = await _gate(db, school_id, current_user, "documents.admission_letter", str(student_id), filename,
@@ -223,6 +233,7 @@ class CertificateRequest(BaseModel):
     signer_name: Optional[str] = Field(None, max_length=80)
     signer_title: Optional[str] = Field(None, max_length=60)
     inline: bool = False
+    language: Optional[Literal["EN", "FR"]] = None
 
 
 @router.post("/certificates", tags=["Documents"])
@@ -237,7 +248,7 @@ async def certificate(
     if payload.kind not in KINDS:
         raise HTTPException(status_code=422, detail="Unknown certificate kind")
     student = await loaders.load_student(db, school_id, payload.student_id)
-    branding = await loaders.load_branding(db, school_id)
+    branding = await loaders.load_branding(db, school_id, _language(current_user, payload.language))
     facts = await loaders.student_facts(db, school_id, student, payload.academic_year)
     issued_on = payload.issued_on or date.today()
     number = f"{payload.kind[:3]}-{student.id:06d}-{issued_on:%Y%m%d}"
@@ -287,6 +298,7 @@ async def report_card(
     academic_year: str = Query(..., max_length=20),
     term: int = Query(..., ge=1, le=6),
     inline: bool = Query(False),
+    language: Optional[str] = Query(None, pattern="^(EN|FR)$"),
     db: AsyncSession = Depends(get_db),
     current_user: dict = Depends(get_current_user),
     tenant: dict = Depends(get_tenant_context),
@@ -308,7 +320,7 @@ async def report_card(
             raise HTTPException(status_code=404, detail="Report card not found")
         if await _outstanding_fee(db, school_id, student_id):
             raise HTTPException(status_code=403, detail=OUTSTANDING_FEE)
-    branding = await loaders.load_branding(db, school_id)
+    branding = await loaders.load_branding(db, school_id, _language(current_user, language))
     filename = f"report-card-{_slug(student.name)}-{academic_year}-{term}.pdf"
     key = f"{student_id}:{academic_year}:{term}"
     access = await _gate(db, school_id, current_user, "documents.report_card", key, filename, academic_year, term)
@@ -329,6 +341,7 @@ async def class_report_cards(
     term: int = Query(..., ge=1, le=6),
     stream_id: Optional[int] = Query(None),
     inline: bool = Query(False),
+    language: Optional[str] = Query(None, pattern="^(EN|FR)$"),
     db: AsyncSession = Depends(get_db),
     current_user: dict = Depends(get_current_user),
     tenant: dict = Depends(get_tenant_context),
@@ -359,7 +372,7 @@ async def class_report_cards(
     if len(students) > 150:
         raise HTTPException(status_code=413, detail="Too many students for one file; filter by stream")
 
-    branding = await loaders.load_branding(db, school_id)
+    branding = await loaders.load_branding(db, school_id, _language(current_user, language))
     filename = f"report-cards-{_slug(klass.name)}-{academic_year}-{term}.pdf"
     key = f"class:{class_id}:{stream_id or ''}:{academic_year}:{term}"
     access = await _gate(db, school_id, current_user, "documents.report_card", key, filename, academic_year, term)
@@ -380,6 +393,7 @@ async def class_report_cards(
 async def transcript(
     student_id: int,
     inline: bool = Query(False),
+    language: Optional[str] = Query(None, pattern="^(EN|FR)$"),
     db: AsyncSession = Depends(get_db),
     current_user: dict = Depends(get_current_user),
     tenant: dict = Depends(get_tenant_context),
@@ -387,7 +401,7 @@ async def transcript(
     school_id = tenant["school_id"]
     await _authorize(db, school_id, current_user, ACADEMIC_READERS, student_id)
     student = await loaders.load_student(db, school_id, student_id)
-    branding = await loaders.load_branding(db, school_id)
+    branding = await loaders.load_branding(db, school_id, _language(current_user, language))
     filename = f"transcript-{_slug(student.name)}.pdf"
     access = await _gate(db, school_id, current_user, "documents.transcript", str(student_id), filename, None, None)
     data = await loaders.transcript_data(db, school_id, student, branding)
@@ -405,6 +419,7 @@ async def transcript(
 async def invoice(
     invoice_id: int,
     inline: bool = Query(False),
+    language: Optional[str] = Query(None, pattern="^(EN|FR)$"),
     db: AsyncSession = Depends(get_db),
     current_user: dict = Depends(get_current_user),
     tenant: dict = Depends(get_tenant_context),
@@ -412,7 +427,7 @@ async def invoice(
     school_id = tenant["school_id"]
     record, data = await loaders.invoice_data(db, school_id, invoice_id)
     await _authorize(db, school_id, current_user, FINANCE_READERS, record.student_id)
-    branding = await loaders.load_branding(db, school_id)
+    branding = await loaders.load_branding(db, school_id, _language(current_user, language))
     filename = f"invoice-{data['number']}.pdf"
     access = await _gate(db, school_id, current_user, "documents.invoice", str(invoice_id), filename,
                          record.academic_year, None)
@@ -424,12 +439,17 @@ async def invoice(
 
 
 async def receipt_response(
-    db: AsyncSession, school_id: int, current_user: dict, receipt_id: int, inline: bool = False
+    db: AsyncSession,
+    school_id: int,
+    current_user: dict,
+    receipt_id: int,
+    inline: bool = False,
+    language: Optional[str] = None,
 ) -> Response:
     """Shared with the legacy /fees/receipts/{id}/download route."""
     record, data = await loaders.receipt_data(db, school_id, receipt_id)
     await _authorize(db, school_id, current_user, FINANCE_READERS, record.student_id)
-    branding = await loaders.load_branding(db, school_id)
+    branding = await loaders.load_branding(db, school_id, _language(current_user, language))
     filename = f"receipt-{data['number']}.pdf"
     access = await _gate(db, school_id, current_user, "documents.receipt", str(receipt_id), filename,
                          data.get("academic_year"), None)
@@ -449,11 +469,12 @@ async def receipt_response(
 async def receipt(
     receipt_id: int,
     inline: bool = Query(False),
+    language: Optional[str] = Query(None, pattern="^(EN|FR)$"),
     db: AsyncSession = Depends(get_db),
     current_user: dict = Depends(get_current_user),
     tenant: dict = Depends(get_tenant_context),
 ):
-    return await receipt_response(db, tenant["school_id"], current_user, receipt_id, inline)
+    return await receipt_response(db, tenant["school_id"], current_user, receipt_id, inline, language)
 
 
 # --- Public verification ------------------------------------------------------------------

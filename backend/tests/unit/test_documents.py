@@ -108,3 +108,21 @@ def test_certificate_wording_per_kind():
 def test_formatting_helpers():
     assert fmt_money(15000000) == "150 000 XAF"
     assert ordinal(1, "EN") == "1st" and ordinal(12, "EN") == "12th" and ordinal(1, "FR") == "1er"
+
+
+def test_document_language_follows_user_preference():
+    from app.modules.documents.router import _language
+
+    assert _language({"language": "EN"}) == "EN"
+    assert _language({"language": "fr"}) == "FR"
+    assert _language({"language": "FR"}, "EN") == "EN"  # explicit choice wins
+    assert _language({}) is None  # falls back to the school's language
+
+
+def test_admission_letter_wording_switches_language():
+    data = {"student_name": "Amina Ndi", "institution": "Test School", "academic_year": "2026-2027",
+            "admission_number": "REG-1", "class_name": "Upper Sixth", "level": "SECONDARY", "reference": "AL-1"}
+    from app.modules.documents.renderers.admission_letter import _wording
+
+    assert _wording("SECONDARY", "EN", data)[0] == "ADMISSION OFFER"
+    assert _wording("SECONDARY", "FR", data)[0] == "OFFRE D'ADMISSION"

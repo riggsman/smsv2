@@ -368,6 +368,7 @@ async def report_card_file(
         academic_year=card.academic_year,
         term=card.term,
         inline=disposition == "inline",
+        language=None,
         db=db,
         current_user=current_user,
         tenant=tenant,
