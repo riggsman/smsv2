@@ -1004,6 +1004,44 @@ async def list_term_locks(
 # REPORT CARDS - GENERATE & PUBLISH
 # ============================================================
 
+async def rank_report_cards(db: AsyncSession, school_id: int, academic_year: str, term: int) -> None:
+    """Rank every report card of a period within its class and stream (ties share a rank)."""
+    rows = (
+        await db.execute(
+            select(ReportCard, Enrollment.class_id, Enrollment.stream_id)
+            .join(
+                Enrollment,
+                and_(
+                    Enrollment.student_id == ReportCard.student_id,
+                    Enrollment.school_id == ReportCard.school_id,
+                    Enrollment.academic_year == ReportCard.academic_year,
+                    Enrollment.status == "ACTIVE",
+                ),
+            )
+            .where(
+                ReportCard.school_id == school_id,
+                ReportCard.academic_year == academic_year,
+                ReportCard.term == term,
+            )
+        )
+    ).all()
+    groups: dict[tuple, list[ReportCard]] = {}
+    for card, class_id, stream_id in rows:
+        groups.setdefault((class_id, stream_id), []).append(card)
+    for cards in groups.values():
+        ranked = sorted((c for c in cards if c.average is not None), key=lambda c: -c.average)
+        previous, position = None, 0
+        for index, card in enumerate(ranked, start=1):
+            if card.average != previous:
+                position, previous = index, card.average
+            card.rank = position
+            card.total_students = len(cards)
+        for card in cards:
+            if card.average is None:
+                card.rank = None
+                card.total_students = len(cards)
+
+
 @router.post("/report-cards/generate", tags=["Academics"])
 async def generate_report_cards(
     payload: ReportCardGenerateRequest,
@@ -1041,20 +1079,27 @@ async def generate_report_cards(
     enrollments = await db.execute(stmt)
     enrollment_list = enrollments.scalars().all()
 
+    coefficients = {
+        subject.id: float(subject.coefficient or 1) or 1.0
+        for subject in (await db.scalars(select(Subject).where(Subject.school_id == school_id))).all()
+    }
     generated = 0
+    regenerated = 0
     for enrollment in enrollment_list:
         # Check if report card already exists for this student/year/term
-        existing = await db.execute(
-            select(ReportCard).where(
-                and_(
-                    ReportCard.school_id == school_id,
-                    ReportCard.student_id == enrollment.student_id,
-                    ReportCard.academic_year == payload.academic_year,
-                    ReportCard.term == payload.term,
+        existing = (
+            await db.execute(
+                select(ReportCard).where(
+                    and_(
+                        ReportCard.school_id == school_id,
+                        ReportCard.student_id == enrollment.student_id,
+                        ReportCard.academic_year == payload.academic_year,
+                        ReportCard.term == payload.term,
+                    )
                 )
             )
-        )
-        if existing.scalar_one_or_none():
+        ).scalars().first()
+        if existing is not None and not payload.regenerate:
             continue
 
         grades = await db.execute(
@@ -1071,8 +1116,8 @@ async def generate_report_cards(
             )
         )
         student_grades = grades.all()
-        from app.modules.timetable.visibility import registered_subject_ids
-        allowed_subjects = await registered_subject_ids(
+        from app.modules.timetable.visibility import graded_subject_ids
+        allowed_subjects = await graded_subject_ids(
             db, school_id, enrollment.student_id, payload.academic_year, payload.term
         )
         if allowed_subjects is not None:
@@ -1083,8 +1128,22 @@ async def generate_report_cards(
             if not max_mark or max_mark <= 0:
                 continue
             scores.setdefault(assessment.subject_id, []).append(grade.mark / max_mark * 20)
-        subject_averages = [sum(values) / len(values) for values in scores.values() if values]
-        average = sum(subject_averages) / len(subject_averages) if subject_averages else None
+        # Each subject counts by its coefficient (1 when unset), as on the performance pages.
+        weighted = [
+            (sum(values) / len(values), coefficients.get(subject_id, 1.0))
+            for subject_id, values in scores.items() if values
+        ]
+        weight = sum(coefficient for _, coefficient in weighted)
+        average = round(sum(value * coefficient for value, coefficient in weighted) / weight, 2) if weight else None
+
+        if existing is not None:
+            existing.average = average
+            existing.mention = None  # follows the new average (shown from the grading scale)
+            existing.period_type = period_type
+            existing.period_start_date = period_start
+            existing.period_end_date = period_end
+            regenerated += 1
+            continue
 
         report_card = ReportCard(
             school_id=school_id,
@@ -1100,6 +1159,9 @@ async def generate_report_cards(
         db.add(report_card)
         generated += 1
 
+    await db.flush()
+    await rank_report_cards(db, school_id, payload.academic_year, payload.term)
+
     record_academic_audit(
         db,
         school_id=school_id,
@@ -1108,12 +1170,19 @@ async def generate_report_cards(
         entity="report_card_batch",
         entity_id=f"{payload.academic_year}:{payload.term}",
         academic_year=payload.academic_year,
-        new_value={"generated": generated, "class_id": payload.class_id, "stream_id": payload.stream_id},
+        new_value={
+            "generated": generated,
+            "regenerated": regenerated,
+            "class_id": payload.class_id,
+            "stream_id": payload.stream_id,
+        },
     )
     await db.commit()
 
     return {
-        "message": f"Report cards generated for {generated} students",
+        "message": f"Report cards generated for {generated} students"
+        + (f", {regenerated} recomputed" if regenerated else ""),
+        "regenerated": regenerated,
         "academic_year": payload.academic_year,
         "term": payload.term,
         "period_type": period_type,

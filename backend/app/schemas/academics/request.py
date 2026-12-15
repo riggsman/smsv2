@@ -87,6 +87,9 @@ class ReportCardGenerateRequest(BaseModel):
     term: int = Field(..., ge=1, le=3)
     class_id: Optional[int] = None
     stream_id: Optional[int] = None
+    # Recompute report cards that already exist (after marks were corrected); their
+    # status (draft / published) and written remarks are kept.
+    regenerate: bool = False
 
 
 class ReportCardPublishRequest(BaseModel):

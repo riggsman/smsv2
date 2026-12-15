@@ -79,6 +79,17 @@ def _match_rule(rules: list[RemarkRule], value: float) -> Optional[RemarkRule]:
     return None
 
 
+def _scale_values(rule: Optional[RemarkRule]) -> dict:
+    """Grade, mention and remark from the school's grading scale (both languages)."""
+    return {
+        "grade": rule.grade if rule else None,
+        "mention_en": rule.mention_en if rule else None,
+        "mention_fr": rule.mention_fr if rule else None,
+        "remark_en": rule.remark_en if rule else None,
+        "remark_fr": rule.remark_fr if rule else None,
+    }
+
+
 def _component_label(assessment: Assessment, counters: dict) -> str:
     if assessment.type == "CA":
         if assessment.sequence:
@@ -119,7 +130,7 @@ def _course_block(subject: Subject, graded: list[tuple[Grade, Assessment]], scal
         "components": components,
         "total_percent": total_percent,
         "average_20": average_20,
-        "grade": scale_rule.grade if scale_rule else None,
+        **_scale_values(scale_rule),
         "grade_point": gpa_rule.grade_point if gpa_rule else None,
         "gpa_mapped": gpa_rule is not None,
     }
@@ -161,6 +172,13 @@ async def _registered_subjects(
         TeacherAssignment.class_id == class_id,
         TeacherAssignment.stream_id == stream_id,
     ))).scalars().all())
+    enrollment = await _enrollment(db, school_id, student_id, academic_year)
+    if enrollment is not None:
+        from app.modules.timetable.visibility import second_cycle_subject_ids
+        registered = await second_cycle_subject_ids(db, school_id, student_id, enrollment)
+        if registered is not None:
+            # Second cycle: only the subjects the student registered for (their series).
+            subject_ids &= registered
     if not subject_ids:
         return []
     return list((await db.execute(select(Subject).where(
@@ -244,6 +262,8 @@ async def _period(
         "registered_courses": len(courses),
         "graded_courses": len(graded),
         "average_20": average_20,
+        "scale": _scale_values(_match_rule(scale_rules, average_20) if average_20 is not None else None),
+        "scale_configured": bool(scale_rules),
         "gpa": gpa,
         "gpa_status": gpa_status,
         "credits_registered": credits_registered,
@@ -321,6 +341,12 @@ async def build_performance(
     summary = {
         "mode": mode,
         "overall_average_20": current["average_20"],
+        "overall_grade": current["scale"]["grade"],
+        "overall_mention_en": current["scale"]["mention_en"],
+        "overall_mention_fr": current["scale"]["mention_fr"],
+        "overall_remark_en": current["scale"]["remark_en"],
+        "overall_remark_fr": current["scale"]["remark_fr"],
+        "grading_scale_configured": current["scale_configured"],
         "previous_average_20": previous["average_20"] if previous else None,
         "average_change_20": change_of(current["average_20"], previous["average_20"] if previous else None),
         "average_trend": trend_of(

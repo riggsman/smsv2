@@ -122,9 +122,17 @@ async def scope_for_student(db: AsyncSession, school_id: int, student_id: int) -
     if enrollment is None:
         return scope
 
-    class_obj = await db.get(Class, enrollment.class_id)
-    cycle = enrollment.cycle or (class_obj.cycle if class_obj else None)
-    assigned = set(
+    allowed = await second_cycle_subject_ids(db, school_id, student_id, enrollment)
+    if allowed is None:
+        scope.subject_ids = await _assigned_subject_ids(db, school_id, enrollment)
+        return scope
+    scope.mode = "second_cycle"
+    scope.subject_ids = allowed
+    return scope
+
+
+async def _assigned_subject_ids(db: AsyncSession, school_id: int, enrollment: Enrollment) -> set[int]:
+    return set(
         (
             await db.scalars(
                 select(TeacherAssignment.subject_id).where(
@@ -136,11 +144,20 @@ async def scope_for_student(db: AsyncSession, school_id: int, student_id: int) -
             )
         ).all()
     )
-    if not is_second_cycle(cycle):
-        scope.subject_ids = assigned
-        return scope
 
-    scope.mode = "second_cycle"
+
+async def second_cycle_subject_ids(
+    db: AsyncSession, school_id: int, student_id: int, enrollment: Enrollment
+) -> set[int] | None:
+    """None for a first-cycle student (they take every subject of the class).
+
+    A second-cycle student takes only the subjects they are registered for that the
+    class offers and that fit their series.
+    """
+    class_obj = await db.get(Class, enrollment.class_id)
+    cycle = enrollment.cycle or (class_obj.cycle if class_obj else None)
+    if not is_second_cycle(cycle):
+        return None
     offerings = (
         await db.scalars(
             select(CourseOffering.subject_id).where(
@@ -152,7 +169,7 @@ async def scope_for_student(db: AsyncSession, school_id: int, student_id: int) -
             )
         )
     ).all()
-    offered = set(offerings) if offerings else assigned
+    offered = set(offerings) if offerings else await _assigned_subject_ids(db, school_id, enrollment)
     registered = set(
         (
             await db.scalars(
@@ -175,8 +192,27 @@ async def scope_for_student(db: AsyncSession, school_id: int, student_id: int) -
             for subject in subjects
             if is_compatible_series_course(enrollment.series, _course_code(subject.code))
         }
-    scope.subject_ids = allowed
-    return scope
+    return allowed
+
+
+async def graded_subject_ids(
+    db: AsyncSession, school_id: int, student_id: int, academic_year: str, term: int | None = None
+) -> set[int] | None:
+    """The subjects a student is graded on, or None when every subject of the class counts."""
+    university = await registered_subject_ids(db, school_id, student_id, academic_year, term)
+    if university is not None:
+        return university
+    enrollment = await db.scalar(
+        select(Enrollment).where(
+            Enrollment.school_id == school_id,
+            Enrollment.student_id == student_id,
+            Enrollment.academic_year == academic_year,
+            Enrollment.status == "ACTIVE",
+        )
+    )
+    if enrollment is None:
+        return None
+    return await second_cycle_subject_ids(db, school_id, student_id, enrollment)
 
 
 def lesson_visible(scope: StudentTimetableScope, lesson: Timetable, subject_code: str | None = None) -> bool:

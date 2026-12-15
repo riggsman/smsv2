@@ -214,6 +214,9 @@ let currentLanguage = "FR";
 export function setCurrentLanguage(language) {
     currentLanguage = normalizeLanguage(language);
 }
+export function getCurrentLanguage() {
+    return currentLanguage;
+}
 export function tx(key) {
     return translateKey(currentLanguage, key);
 }

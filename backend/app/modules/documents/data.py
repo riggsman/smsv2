@@ -13,6 +13,7 @@ from app.db.models.academic_structure import Class, Stream
 from app.db.models.academics import RemarkRule, ReportCard
 from app.db.models.admission import StudentProfile
 from app.db.models.attendance import StudentAttendance
+from app.modules.academic_calendar.school_days import count_school_days
 from app.db.models.enrollment import Enrollment
 from app.db.models.fees import Invoice, Payment, Receipt
 from app.db.models.identity import School, Student, User
@@ -138,27 +139,44 @@ async def attendance_counts(
     start: Optional[date],
     end: Optional[date],
 ) -> dict:
-    stmt = (
-        select(StudentAttendance.status, func.count())
-        .where(
-            StudentAttendance.school_id == school_id,
-            StudentAttendance.student_id == student_id,
-            StudentAttendance.academic_year == academic_year,
-        )
-        .group_by(StudentAttendance.status)
+    """Attendance in school days.
+
+    A student is marked per lesson, so one day can hold several marks. A day counts as
+    present when the student attended any lesson (late when they came late), excused
+    when every absence that day was excused, otherwise absent.
+    """
+    stmt = select(StudentAttendance.date, StudentAttendance.status).where(
+        StudentAttendance.school_id == school_id,
+        StudentAttendance.student_id == student_id,
+        StudentAttendance.academic_year == academic_year,
     )
     if start:
         stmt = stmt.where(StudentAttendance.date >= datetime.combine(start, time.min, tzinfo=timezone.utc))
     if end:
         stmt = stmt.where(StudentAttendance.date <= datetime.combine(end, time.max, tzinfo=timezone.utc))
-    counts = {status: count for status, count in (await db.execute(stmt)).all()}
-    total = sum(counts.values())
+    by_day: dict[date, set[str]] = {}
+    for moment, status in (await db.execute(stmt)).all():
+        day = moment.date() if isinstance(moment, datetime) else moment
+        by_day.setdefault(day, set()).add((status or "").upper())
+
+    present = late = absent = excused = 0
+    for statuses in by_day.values():
+        if "LATE" in statuses:
+            present += 1
+            late += 1
+        elif "PRESENT" in statuses:
+            present += 1
+        elif statuses == {"EXCUSED"}:
+            excused += 1
+        else:
+            absent += 1
     return {
-        "present": counts.get("PRESENT", 0),
-        "absent": counts.get("ABSENT", 0),
-        "late": counts.get("LATE", 0),
-        "excused": counts.get("EXCUSED", 0),
-        "total": total,
+        "school_days": count_school_days(start, end) if start and end else None,
+        "present": present,
+        "absent": absent,
+        "late": late,
+        "excused": excused,
+        "total": len(by_day),
     }
 
 
@@ -194,6 +212,14 @@ async def report_card_data(
         for rule in scale:
             if rule.min_mark <= value <= rule.max_mark:
                 return getattr(rule, f"mention_{remark_lang}", None) or getattr(rule, f"remark_{remark_lang}", None)
+        return None
+
+    def general_remark(value: Optional[float]) -> Optional[str]:
+        if value is None:
+            return None
+        for rule in scale:
+            if rule.min_mark <= value <= rule.max_mark:
+                return getattr(rule, f"remark_{remark_lang}", None) or getattr(rule, f"mention_{remark_lang}", None)
         return None
 
     subjects = []
@@ -232,7 +258,8 @@ async def report_card_data(
         "average_remark": (card.mention if card and card.mention else None) or remark(average),
         "rank": card.rank if card else None,
         "total_students": card.total_students if card else None,
-        "overall_remark": card.overall_remark if card else None,
+        # Written by the class council when present; otherwise the grading scale's remark.
+        "overall_remark": (card.overall_remark if card else None) or general_remark(average),
         "status": card.status if card else None,
         "report_card_id": card.id if card else None,
         "gpa": period["gpa"],

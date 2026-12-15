@@ -135,8 +135,9 @@ def _summary(data: dict, lang: str, st: dict, width: float) -> list:
         (pick(lang, "Average /20", "Moyenne /20"), fmt_number(data.get("average"))),
         (label("rank", lang), rank_text),
         (pick(lang, "Mention", "Mention"), data.get("average_remark")),
-        (pick(lang, "Days present", "Présences"), str(attendance.get("present", 0))),
-        (pick(lang, "Absences", "Absences"), str(attendance.get("absent", 0))),
+        (pick(lang, "School days", "Jours de classe"), str(attendance.get("school_days") or attendance.get("total", 0))),
+        (pick(lang, "Days present", "Jours de présence"), str(attendance.get("present", 0))),
+        (pick(lang, "Days absent", "Jours d'absence"), str(attendance.get("absent", 0))),
         (pick(lang, "Late / Excused", "Retards / Excusés"), f"{attendance.get('late', 0)} / {attendance.get('excused', 0)}"),
     ]
     if data.get("university"):
