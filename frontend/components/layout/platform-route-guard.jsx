@@ -3,7 +3,8 @@ import { tx } from "@/lib/i18n/translate";
 import { useEffect } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { useAuthStore } from "@/lib/store/auth";
-const PLATFORM_ALLOWED_PREFIXES = ["/dashboard", "/platform"];
+// /profile: every signed-in user's own profile and language.
+const PLATFORM_ALLOWED_PREFIXES = ["/dashboard", "/platform", "/profile"];
 export function PlatformRouteGuard({ children }) {
     const pathname = usePathname();
     const router = useRouter();

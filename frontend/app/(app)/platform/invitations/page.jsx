@@ -10,6 +10,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle, } from "@/co
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Alert, AlertDescription } from "@/components/ui/alert";
+import { confirmDialog } from "@/lib/dialog";
 const INSTITUTION_TYPES = [
     { value: "PRIMARY", label: "Primary" },
     { value: "SECONDARY", label: "Secondary" },
@@ -137,9 +138,15 @@ export default function PlatformInvitationsPage() {
         }
     };
     const revoke = async (invitation) => {
-        if (!window.confirm(language === "FR"
-            ? `Révoquer l'invitation pour ${invitation.school_name} ?`
-            : `Revoke the invitation for ${invitation.school_name}?`)) {
+        if (!(await confirmDialog({
+            title: language === "FR" ? "Révoquer l'invitation ?" : "Revoke the invitation?",
+            message: language === "FR"
+                ? `Révoquer l'invitation pour ${invitation.school_name} ? Le lien envoyé ne fonctionnera plus.`
+                : `Revoke the invitation for ${invitation.school_name}? The link that was sent will stop working.`,
+            tone: "danger",
+            confirmLabel: language === "FR" ? "Révoquer" : "Revoke",
+            cancelLabel: language === "FR" ? "Annuler" : "Cancel",
+        }))) {
             return;
         }
         setBusy(`revoke-${invitation.id}`);
@@ -174,9 +181,15 @@ export default function PlatformInvitationsPage() {
         }
     };
     const rejectRequest = async (request) => {
-        if (!window.confirm(language === "FR"
-            ? `Rejeter la demande de ${request.school_name} ?`
-            : `Reject the request from ${request.school_name}?`)) {
+        if (!(await confirmDialog({
+            title: language === "FR" ? "Rejeter la demande ?" : "Reject the request?",
+            message: language === "FR"
+                ? `Rejeter la demande de ${request.school_name} ?`
+                : `Reject the request from ${request.school_name}?`,
+            tone: "danger",
+            confirmLabel: language === "FR" ? "Rejeter" : "Reject",
+            cancelLabel: language === "FR" ? "Annuler" : "Cancel",
+        }))) {
             return;
         }
         setBusy(`reject-${request.id}`);

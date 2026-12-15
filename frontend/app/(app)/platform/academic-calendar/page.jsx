@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { confirmDialog } from "@/lib/dialog";
 const DATE_FIELDS = [
     "academic_year_start_date",
     "academic_year_end_date",
@@ -180,9 +181,15 @@ export default function PlatformAcademicCalendarPage() {
     const remove = async () => {
         if (!selectedCalendar)
             return;
-        const confirmed = window.confirm(isFrench
-            ? `Supprimer le calendrier ${selectedCalendar.academic_year} ? Les établissements qui n'ont pas de surcharge reviendront à l'absence de calendrier.`
-            : `Delete the ${selectedCalendar.academic_year} calendar? Institutions without overrides will lose inherited dates.`);
+        const confirmed = await confirmDialog({
+            title: isFrench ? `Supprimer le calendrier ${selectedCalendar.academic_year} ?` : `Delete the ${selectedCalendar.academic_year} calendar?`,
+            message: isFrench
+                ? "Les établissements qui n'ont pas de surcharge reviendront à l'absence de calendrier."
+                : "Institutions without overrides will lose inherited dates.",
+            tone: "danger",
+            confirmLabel: isFrench ? "Supprimer" : "Delete calendar",
+            cancelLabel: isFrench ? "Annuler" : "Cancel",
+        });
         if (!confirmed)
             return;
         setDeleting(true);

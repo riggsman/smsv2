@@ -47,6 +47,17 @@ export default {
         md: "calc(var(--radius) - 2px)",
         sm: "calc(var(--radius) - 4px)",
       },
+      keyframes: {
+        "dialog-overlay": { from: { opacity: "0" }, to: { opacity: "1" } },
+        "dialog-panel": {
+          from: { opacity: "0", transform: "translateY(8px) scale(0.97)" },
+          to: { opacity: "1", transform: "translateY(0) scale(1)" },
+        },
+      },
+      animation: {
+        "dialog-overlay": "dialog-overlay 150ms ease-out",
+        "dialog-panel": "dialog-panel 180ms cubic-bezier(0.16, 1, 0.3, 1)",
+      },
     },
   },
   plugins: [],

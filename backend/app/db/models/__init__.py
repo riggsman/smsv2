@@ -39,6 +39,7 @@ from app.db.models.promotion import (  # noqa: F401
 )
 from app.db.models.reports import ReportExport  # noqa: F401
 from app.db.models.backups import BackupSchedule, DatabaseBackup  # noqa: F401
+from app.db.models.system_notifications import SystemNotificationRecipient  # noqa: F401
 from app.db.models.downloads import DownloadEvent  # noqa: F401
 from app.db.models.notifications import (  # noqa: F401
     NotificationSetting, NotificationTemplate, NotificationLog, InAppNotification

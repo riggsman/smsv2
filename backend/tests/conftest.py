@@ -49,6 +49,55 @@ async def _high_water_marks(conn):
 
 
 @pytest.fixture(scope="session", autouse=True)
+def no_real_emails():
+    """Tests never send email: SMTP connections are replaced by one that records recipients.
+
+    Tests that check the adapter itself patch smtplib.SMTP again and still work.
+    """
+    import smtplib
+
+    sent = []
+
+    class RecordingSMTP:
+        def __init__(self, *args, **kwargs):
+            pass
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *exc):
+            return False
+
+        def ehlo(self, *args, **kwargs):
+            return (250, b"ok")
+
+        def starttls(self, *args, **kwargs):
+            return (220, b"ok")
+
+        def login(self, *args, **kwargs):
+            return (235, b"ok")
+
+        def send_message(self, message, from_addr=None, to_addrs=None, *args, **kwargs):
+            sent.append(to_addrs if isinstance(to_addrs, str) else (to_addrs[0] if to_addrs else message["To"]))
+            return {}
+
+        def sendmail(self, from_addr, to_addrs, *args, **kwargs):
+            sent.append(to_addrs if isinstance(to_addrs, str) else to_addrs[0])
+            return {}
+
+        def quit(self):
+            return (221, b"bye")
+
+        def close(self):
+            pass
+
+    original = (smtplib.SMTP, smtplib.SMTP_SSL)
+    smtplib.SMTP = smtplib.SMTP_SSL = RecordingSMTP
+    yield sent
+    smtplib.SMTP, smtplib.SMTP_SSL = original
+
+
+@pytest.fixture(scope="session", autouse=True)
 def cleanup_test_institutions():
     """Delete the schools (and unused plans) created during the test run, with all their data."""
     try:

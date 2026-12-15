@@ -25,6 +25,7 @@ const InstitutionFeaturesPage = lazy(() => import("@/app/(app)/institution/featu
 const MembershipsPage = lazy(() => import("@/app/(app)/institution/memberships/page.jsx"));
 const InstitutionPermissionsPage = lazy(() => import("@/app/(app)/institution/permissions/page.jsx"));
 const InstitutionProfilePage = lazy(() => import("@/app/(app)/institution/profile/page.jsx"));
+const MyProfilePage = lazy(() => import("@/app/(app)/profile/page.jsx"));
 const InstitutionRolesPage = lazy(() => import("@/app/(app)/institution/roles/page.jsx"));
 const InstitutionSettingsPage = lazy(() => import("@/app/(app)/institution/settings/page.jsx"));
 const NotificationSendPage = lazy(() => import("@/app/(app)/notifications/send/page.jsx"));
@@ -115,6 +116,7 @@ export default function AppRoutes() {
       <Route element={<RequireAuth />}>
         <Route element={<Frame layout={AppLayout} />}>
           <Route path="/dashboard" element={<DashboardPage />} />
+          <Route path="/profile" element={<MyProfilePage />} />
           <Route path="/academic" element={<AcademicPage />} />
           <Route path="/academics" element={<AcademicsPage />} />
           <Route path="/academics/term-locks" element={<TermLocksPage />} />

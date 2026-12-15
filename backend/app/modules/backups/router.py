@@ -212,6 +212,7 @@ async def confirm_download(backup_id: int, db: AsyncSession = Depends(get_db), a
     await _audit(db, admin, "PLATFORM_BACKUP_CONFIRM", backup)
     await db.commit()
     await service.broadcast(db, backup)
+    service.notify_backup_event(backup.id, "DOWNLOADED", int(admin["id"]))
     return service.serialize(backup)
 
 
@@ -223,8 +224,11 @@ async def discard_backup(backup_id: int, db: AsyncSession = Depends(get_db), adm
             status_code=409,
             detail={"code": "BACKUP_IN_PROGRESS", "message": "Wait until the backup is finished.", "details": None},
         )
+    was_waiting = backup.status == "READY"
     await service.discard(db, backup)
     await _audit(db, admin, "PLATFORM_BACKUP_DISCARD", backup)
     await db.commit()
     await service.broadcast(db, backup)
+    if was_waiting:
+        service.notify_backup_event(backup.id, "DISCARDED", int(admin["id"]))
     return service.serialize(backup)

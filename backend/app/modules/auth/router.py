@@ -445,6 +445,34 @@ async def update_my_language(
     return {"user": await _user_payload(db, user)}
 
 
+@router.get("/me/profile", tags=["Auth"])
+async def my_profile(
+    current_user: dict = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """The signed-in user's own profile, with the platform's default language for comparison."""
+    from app.db.models.platform_settings import PlatformSetting
+
+    user = await db.get(User, int(current_user["id"]))
+    if user is None or user.status != "ACTIVE":
+        raise HTTPException(status_code=401, detail="User not found or inactive")
+    default_language = await db.scalar(
+        select(PlatformSetting.value).where(PlatformSetting.key == "default_language")
+    )
+    payload = await _user_payload(db, user)
+    payload.update(
+        {
+            "email": user.email,
+            "phone": user.phone,
+            "status": user.status,
+            "created_at": user.created_at.isoformat() if user.created_at else None,
+            "updated_at": user.updated_at.isoformat() if user.updated_at else None,
+            "default_language": (default_language or "FR").strip().upper(),
+        }
+    )
+    return payload
+
+
 @router.post("/password-reset/request", status_code=204, tags=["Auth"])
 async def password_reset_request(payload: PasswordResetRequest):
     """Request password reset via SMS/email."""

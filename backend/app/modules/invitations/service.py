@@ -109,6 +109,65 @@ async def load_platform_communication_settings(db: AsyncSession) -> dict[str, An
     }
 
 
+def system_email_html(title: str, body: str, sender_name: str, link: Optional[str] = None, details: Optional[list[tuple[str, str]]] = None) -> str:
+    """A plain, email-client-safe layout for system event emails."""
+    paragraphs = "".join(
+        f'<p style="margin:0 0 12px;font-size:14px;line-height:22px;color:#334155">{escape(part)}</p>'
+        for part in body.split("\n\n") if part.strip()
+    )
+    rows = "".join(
+        f'<tr><td style="padding:6px 12px 6px 0;font-size:13px;color:#64748b;white-space:nowrap">{escape(label)}</td>'
+        f'<td style="padding:6px 0;font-size:13px;color:#0f172a">{escape(value)}</td></tr>'
+        for label, value in (details or [])
+    )
+    table = f'<table role="presentation" style="margin:4px 0 16px;border-collapse:collapse">{rows}</table>' if rows else ""
+    button = (
+        f'<p style="margin:20px 0 4px"><a href="{escape(link)}" style="display:inline-block;background:#4f46e5;color:#ffffff;'
+        f'text-decoration:none;font-size:14px;font-weight:600;padding:10px 18px;border-radius:8px">Open EduSphere</a></p>'
+        if link else ""
+    )
+    return (
+        '<div style="background:#f1f5f9;padding:24px 12px;font-family:Segoe UI,Arial,sans-serif">'
+        '<div style="max-width:560px;margin:0 auto;background:#ffffff;border-radius:12px;overflow:hidden;border:1px solid #e2e8f0">'
+        f'<div style="background:#14243a;color:#ffffff;padding:16px 24px;font-size:15px;font-weight:700">{escape(sender_name)}'
+        '<span style="font-weight:400;color:#cbd5e1"> · System notification</span></div>'
+        f'<div style="padding:24px"><h1 style="margin:0 0 14px;font-size:18px;color:#0f172a">{escape(title)}</h1>'
+        f'{paragraphs}{table}{button}</div>'
+        '<div style="padding:12px 24px;background:#f8fafc;color:#94a3b8;font-size:12px;border-top:1px solid #e2e8f0">'
+        'You receive this email because this address is registered for system notifications '
+        'in Platform &gt; Configuration &gt; Notification emails.</div></div></div>'
+    )
+
+
+async def deliver_to_system_recipients(
+    db: AsyncSession,
+    subject: str,
+    body: str,
+    body_html: Optional[str] = None,
+    *,
+    exclude: Optional[set[str]] = None,
+) -> list[dict[str, Any]]:
+    """Email every enabled system notification recipient; their last delivery is recorded."""
+    from app.db.models.system_notifications import SystemNotificationRecipient
+
+    recipients = (
+        await db.scalars(select(SystemNotificationRecipient).where(SystemNotificationRecipient.enabled.is_(True)))
+    ).all()
+    skip = {address.lower() for address in (exclude or set())}
+    deliveries: list[dict[str, Any]] = []
+    for recipient in recipients:
+        if recipient.email.lower() in skip:
+            continue
+        skip.add(recipient.email.lower())
+        result = await _deliver_email(recipient.email, subject, body, body_html)
+        recipient.last_sent_at = datetime.now(timezone.utc)
+        recipient.last_status = result["status"]
+        recipient.last_error = result.get("error")
+        recipient.last_subject = subject[:255]
+        deliveries.append(result)
+    return deliveries
+
+
 async def create_platform_notifications(
     db: AsyncSession,
     *,
@@ -117,8 +176,14 @@ async def create_platform_notifications(
     body: str,
     data: dict[str, Any],
     external_subject: Optional[str] = None,
+    system_event: bool = False,
+    details: Optional[list[tuple[str, str]]] = None,
 ) -> list[tuple[int, PlatformNotification]]:
-    """Persist one in-app notification per active platform administrator."""
+    """Persist one in-app notification per active platform administrator.
+
+    system_event: also email every address in Notification emails (backups,
+    restores...), each address once even when it is also an administrator's.
+    """
     communication = await load_platform_communication_settings(db)
     admins = (
         await db.execute(
@@ -126,18 +191,28 @@ async def create_platform_notifications(
         )
     ).scalars().all()
 
+    subject = external_subject or title
+    text_body = f"{body}\n\n{communication['sender_name']}"
+    html_body = None
+    if system_event:
+        link = data.get("link")
+        url = f"{settings.FRONTEND_URL.rstrip('/')}{link}" if isinstance(link, str) and link.startswith("/") else None
+        html_body = system_email_html(title, body, communication["sender_name"], url, details)
+        if details:
+            text_body = body + "\n\n" + "\n".join(f"{label}: {value}" for label, value in details) + f"\n\n{communication['sender_name']}"
+
+    shared: list[dict[str, Any]] = []
+    if system_event and communication["email_enabled"]:
+        admin_emails = {admin.email.lower() for admin in admins if admin.email}
+        shared = await deliver_to_system_recipients(db, subject, text_body, html_body, exclude=admin_emails)
+
     created: list[tuple[int, PlatformNotification]] = []
     for admin in admins:
         delivery: list[dict[str, Any]] = [_delivery("inapp", "sent")]
 
         if communication["email_enabled"] and admin.email:
-            delivery.append(
-                await _deliver_email(
-                    admin.email,
-                    external_subject or title,
-                    f"{body}\n\n{communication['sender_name']}",
-                )
-            )
+            delivery.append(await _deliver_email(admin.email, subject, text_body, html_body))
+        delivery.extend(shared)
 
         for channel in ("sms", "whatsapp"):
             if not communication[f"{channel}_enabled"]:

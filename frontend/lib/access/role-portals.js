@@ -154,6 +154,8 @@ export function portalAllowsPath(role, pathname, features) {
         return false;
     if (pathname === "/subscription" || pathname.startsWith("/subscription/"))
         return true;
+    if (pathname === "/profile") // every user's own profile and language
+        return true;
     const links = portalLinks(role);
     const section = pathname === "/portal" ? "dashboard" : pathname.startsWith("/portal/") ? pathname.split("/")[2] : null;
     if (section) {

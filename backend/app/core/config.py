@@ -65,6 +65,7 @@ class Settings(BaseSettings):
     BACKUP_DIR: str = "backups"  # where pg_dump writes; files are deleted once downloaded
     PG_DUMP_PATH: str = ""  # empty: found on PATH (or the PostgreSQL install folder on Windows)
     BACKUP_TIMEOUT_SECONDS: int = 3600
+    RESTORE_MAX_UPLOAD_MB: int = 4096  # largest backup file that can be uploaded for a restore
     BACKUP_MANUAL_TTL_HOURS: int = 24  # an on-demand backup nobody downloaded is removed after this
 
     # Tenant subscription policy

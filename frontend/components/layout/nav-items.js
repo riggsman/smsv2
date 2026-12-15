@@ -165,6 +165,8 @@ export function getNavItems(userType, role, availableFeatures, navigation, insti
             "platform-notifications",
             "platform-subscriptions",
             "platform-timetables",
+            "platform-features",
+            "platform-backups",
         ]);
         const locallyManaged = items.filter((item) => locallyManagedKeys.has(item.key) &&
             !byKey.has(item.key) &&

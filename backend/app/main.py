@@ -2,6 +2,7 @@
 
 from contextlib import asynccontextmanager
 from fastapi import FastAPI, Request, Depends
+from fastapi.responses import JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.trustedhost import TrustedHostMiddleware
 from slowapi import Limiter, _rate_limit_exceeded_handler
@@ -46,6 +47,8 @@ from app.modules.branding.router import public_router as branding_public_router
 from app.modules.branding.storage import start_logo_sync, stop_logo_sync
 from app.modules.backups.service import start_backup_scheduler, stop_backup_scheduler
 from app.modules.backups.router import router as backups_router
+from app.modules.backups.restore_router import router as backups_restore_router
+from app.modules.system_notifications.router import router as notification_recipients_router
 from app.modules.numbering.router import institution_router as numbering_institution_router
 from app.modules.numbering.router import platform_router as numbering_platform_router
 from app.modules.maintenance.router import router as maintenance_router
@@ -89,6 +92,10 @@ from app.modules.subscriptions.scheduler import (
 limiter = Limiter(key_func=get_remote_address)
 
 
+# Still answered while the database is being restored.
+RESTORE_OPEN_PATHS = {"/api/v1/platform/backups/restore/status", "/api/v1/maintenance"}
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     """Application lifespan: startup/shutdown hooks.
@@ -128,6 +135,34 @@ def create_app() -> FastAPI:
 
     # Exception handlers
     add_exception_handlers(app)
+
+    # While the database is being restored nothing may use it: every API call except the
+    # restore status (and the public maintenance state) is refused with 503. Added before
+    # CORS so the refusal still carries CORS headers.
+    @app.middleware("http")
+    async def restore_gate(request: Request, call_next):
+        from app.modules.maintenance.service import RESTORE_MESSAGE, restore_in_progress
+
+        path = request.url.path
+        if (
+            restore_in_progress()
+            and request.method != "OPTIONS"
+            and path.startswith("/api/")
+            and path not in RESTORE_OPEN_PATHS
+        ):
+            return JSONResponse(
+                status_code=503,
+                content={
+                    "success": False,
+                    "error": {
+                        "code": "MAINTENANCE_MODE",
+                        "message": RESTORE_MESSAGE,
+                        "details": {"maintenance": True, "restoring": True},
+                    },
+                },
+                headers={"Retry-After": "60"},
+            )
+        return await call_next(request)
 
     # CORS
     app.add_middleware(
@@ -243,7 +278,10 @@ def create_app() -> FastAPI:
     app.include_router(numbering_platform_router, prefix="/api/v1/platform", tags=["Numbering"])
     app.include_router(maintenance_router, prefix="/api/v1/maintenance", tags=["Maintenance"])
     app.include_router(platform_scope_router, prefix="/api/v1/platform", tags=["Platform Scope"])
+    # Before backups_router, so /backups/restore is not taken for /backups/{backup_id}.
+    app.include_router(backups_restore_router, prefix="/api/v1/platform", tags=["Database Backups"])
     app.include_router(backups_router, prefix="/api/v1/platform", tags=["Database Backups"])
+    app.include_router(notification_recipients_router, prefix="/api/v1/platform", tags=["Notification Emails"])
     app.include_router(timetable_router, prefix="/api/v1/timetable", tags=["Timetable"])
     app.include_router(reports_router, prefix="/api/v1/reports", tags=["Reports"])
     app.include_router(university_router, prefix="/api/v1/university", tags=["University"])

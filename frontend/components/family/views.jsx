@@ -13,6 +13,7 @@ import { useGreeting } from "@/lib/greeting";
 import { tx } from "@/lib/i18n/translate";
 import { FamilyDocuments } from "./documents";
 import { downloadsDisabledMessage, isDownloadBlocked, useDownloadsAllowed } from "@/lib/downloads";
+import { alertDialog } from "@/lib/dialog";
 const DAY = ["", "common.monday", "common.tuesday", "common.wednesday", "common.thursday", "common.friday", "common.saturday", "common.sunday"];
 function greeting(part, name) {
     const words = name.split(" ").filter(Boolean);
@@ -62,7 +63,11 @@ function downloadReceipt(payment) {
     if (!payment.receipt_id)
         return;
     api.download(`/fees/receipts/${payment.receipt_id}/download`, `${payment.receipt_number || "receipt"}.pdf`).catch((caught) => {
-        window.alert(isDownloadBlocked(caught) ? downloadsDisabledMessage() : caught?.message || tx("common.the-document-could-not-be-generated"));
+        alertDialog({
+            title: isDownloadBlocked(caught) ? "Downloads are disabled" : "Download failed",
+            message: isDownloadBlocked(caught) ? downloadsDisabledMessage() : caught?.message || tx("common.the-document-could-not-be-generated"),
+            tone: isDownloadBlocked(caught) ? "warning" : "error",
+        });
     });
 }
 function Dashboard() {

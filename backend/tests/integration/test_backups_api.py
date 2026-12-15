@@ -32,7 +32,13 @@ pytestmark = pytest.mark.skipif(not _ready(), reason="database or pg_dump not av
 
 
 @pytest.fixture
-def env():
+def env(monkeypatch):
+    events = []
+
+    async def record(backup_id, event, actor_id=None):  # no real notifications or emails from tests
+        events.append((backup_id, event))
+
+    monkeypatch.setattr(service, "_notify_backup_event", record)
     engine = _engine()
     with engine.begin() as conn:
         admin_id = conn.execute(
@@ -44,7 +50,7 @@ def env():
         start_id = conn.execute(text("SELECT coalesce(max(id), 0) FROM database_backups")).scalar_one()
         audit_start = conn.execute(text("SELECT coalesce(max(id), 0) FROM authorization_audit_logs")).scalar_one()
     admin = {"Authorization": "Bearer " + create_access_token({"sub": str(admin_id), "user_type": "PLATFORM", "role": "SUPER_ADMIN"})}
-    yield {"admin": admin, "engine": engine}
+    yield {"admin": admin, "engine": engine, "events": events}
     with engine.begin() as conn:
         for row in conn.execute(text("SELECT storage_key FROM database_backups WHERE id > :id AND storage_key IS NOT NULL"), {"id": start_id}):
             (service.backup_dir() / row[0]).unlink(missing_ok=True)
@@ -138,12 +144,7 @@ def test_next_run_calculation():
 
 def test_scheduled_backup_waits_for_download_and_notifies(client, env, monkeypatch):
     headers = env["admin"]
-    notified = []
-
-    async def fake_notify(db, backup):  # no real notifications or emails from tests
-        notified.append((backup.id, backup.status))
-
-    monkeypatch.setattr(service, "notify_scheduled_result", fake_notify)
+    notified = env["events"]
     with env["engine"].begin() as conn:
         conn.execute(
             text("UPDATE backup_schedules SET enabled = true, frequency = 'DAILY', time_of_day = '02:00', "
@@ -170,5 +171,10 @@ def test_scheduled_backup_waits_for_download_and_notifies(client, env, monkeypat
     assert client.get(f"/api/v1/platform/backups/{backup_id}/download", headers=headers).status_code == 200
     done = client.post(f"/api/v1/platform/backups/{backup_id}/downloaded", headers=headers).json()
     assert done["status"] == "DOWNLOADED"
+    for _ in range(40):
+        if (backup_id, "DOWNLOADED") in notified:
+            break
+        time.sleep(0.25)
+    assert notified == [(backup_id, "READY"), (backup_id, "DOWNLOADED")]  # emailed: ready, then deleted
     listing = client.get("/api/v1/platform/backups", headers=headers).json()
     assert backup_id not in [row["id"] for row in listing["waiting"]]

@@ -11,6 +11,7 @@ import { portalHome, roleLabel } from "@/lib/access/role-portals";
 import styles from "./shell.module.css";
 import { useBranding } from "@/lib/branding";
 import { TenantScopePicker } from "@/components/layout/tenant-scope";
+import { UserMenu } from "@/components/layout/user-menu";
 export function Topbar() {
     const { user } = useAuthStore();
     const { isConnected, fetchNotifications } = useNotificationStore();
@@ -35,5 +36,5 @@ export function Topbar() {
                             ? tx("navigation.platform-workspace")
                             : workspaceLabel
                                 ? `${workspaceLabel} workspace`
-                                : tx("navigation.tenant-workspace") }), _jsxs("span", { className: styles.userChip, title: isConnected ? "Connected" : "Offline", children: [_jsx("span", { className: styles.statusDot, style: { background: isConnected ? "#15966b" : "#cbd3dd" } }), user?.name] }), _jsx(TenantScopePicker, {}), _jsx(NotificationMenu, {}), _jsx(LanguageSwitcher, {}), _jsx("span", { className: styles.avatar, children: initials })] })] }));
+                                : tx("navigation.tenant-workspace") }), _jsxs("span", { className: styles.userChip, title: isConnected ? "Connected" : "Offline", children: [_jsx("span", { className: styles.statusDot, style: { background: isConnected ? "#15966b" : "#cbd3dd" } }), user?.name] }), _jsx(TenantScopePicker, {}), _jsx(NotificationMenu, {}), _jsx(LanguageSwitcher, {}), _jsx(UserMenu, {})] })] }));
 }

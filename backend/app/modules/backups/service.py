@@ -43,6 +43,7 @@ ACTIVE_STATUSES = ("PENDING", "RUNNING")
 SCHEDULER_INTERVAL_SECONDS = 60
 EVENT = "backup:updated"
 _tasks: set[asyncio.Task] = set()
+_notify_tasks: set[asyncio.Task] = set()
 
 
 class BackupError(RuntimeError):
@@ -104,34 +105,51 @@ def disk_usage() -> dict:
 # --- pg_dump -----------------------------------------------------------------------------
 
 
-def pg_dump_binary() -> str:
-    if settings.PG_DUMP_PATH:
+def pg_tool(name: str) -> str:
+    """Path of a PostgreSQL client program (pg_dump, pg_restore)."""
+    if name == "pg_dump" and settings.PG_DUMP_PATH:
         return settings.PG_DUMP_PATH
-    found = shutil.which("pg_dump")
+    if settings.PG_DUMP_PATH:  # same folder as the configured pg_dump
+        sibling = Path(settings.PG_DUMP_PATH).with_name(name + Path(settings.PG_DUMP_PATH).suffix)
+        if sibling.exists():
+            return str(sibling)
+    found = shutil.which(name)
     if found:
         return found
     if sys.platform == "win32":  # development machines: the PostgreSQL installer does not add it to PATH
-        candidates = glob.glob(r"C:\Program Files\PostgreSQL\*\bin\pg_dump.exe")
+        candidates = glob.glob(rf"C:\Program Files\PostgreSQL\*\bin\{name}.exe")
         if candidates:
             return max(candidates, key=lambda item: int(Path(item).parents[1].name) if Path(item).parents[1].name.isdigit() else 0)
-    raise BackupError("pg_dump is not installed on the server")
+    raise BackupError(f"{name} is not installed on the server")
 
 
-def _run_pg_dump(target: Path) -> None:
-    """Blocking: write a compressed custom-format dump (restore with pg_restore)."""
-    url = make_url(settings.DATABASE_URL)
-    command = [
-        pg_dump_binary(),
+def pg_dump_binary() -> str:
+    return pg_tool("pg_dump")
+
+
+def connection_args(database_url: Optional[str] = None) -> tuple[list[str], dict]:
+    """Command-line connection options and environment (password) for a database URL."""
+    url = make_url(database_url or settings.DATABASE_URL)
+    args = [
         "--host", url.host or "localhost",
         "--port", str(url.port or 5432),
         "--username", url.username or "postgres",
         "--dbname", url.database,
+    ]
+    return args, dict(os.environ, PGPASSWORD=url.password or "")
+
+
+def _run_pg_dump(target: Path, database_url: Optional[str] = None) -> None:
+    """Blocking: write a compressed custom-format dump (restore with pg_restore)."""
+    args, env = connection_args(database_url)
+    command = [
+        pg_dump_binary(),
+        *args,
         "--format", "custom",
         "--no-owner",
         "--no-privileges",
         "--file", str(target),
     ]
-    env = dict(os.environ, PGPASSWORD=url.password or "")
     try:
         result = subprocess.run(
             command, env=env, capture_output=True, text=True, timeout=settings.BACKUP_TIMEOUT_SECONDS
@@ -156,8 +174,21 @@ def _checksum(path: Path) -> str:
 # --- Running a backup --------------------------------------------------------------------
 
 
+def backup_running() -> bool:
+    """A backup task of this process is still running."""
+    return any(not task.done() for task in _tasks)
+
+
+def _restoring() -> bool:
+    from app.modules.maintenance.service import restore_in_progress
+
+    return restore_in_progress()
+
+
 async def start_backup(db: AsyncSession, kind: str, user_id: Optional[int]) -> DatabaseBackup:
     """Create the record and run pg_dump in the background. One backup at a time."""
+    if _restoring():
+        raise _error(409, "RESTORE_IN_PROGRESS", "The database is being restored. Try again when it is finished.")
     running = await db.scalar(select(DatabaseBackup.id).where(DatabaseBackup.status.in_(ACTIVE_STATUSES)).limit(1))
     if running:
         raise _error(409, "BACKUP_IN_PROGRESS", "A backup is already being prepared. Try again when it is finished.")
@@ -205,10 +236,9 @@ async def run_backup(backup_id: int) -> None:
         await db.commit()
         await broadcast(db, backup)
 
-        if backup.kind == "SCHEDULED":
-            if backup.status == "READY":
-                await enforce_keep_count(db)
-            await notify_scheduled_result(db, backup)
+        if backup.kind == "SCHEDULED" and backup.status == "READY":
+            await enforce_keep_count(db)
+        notify_backup_event(backup.id, backup.status if backup.status in ("READY", "FAILED") else "FAILED", backup.created_by)
 
 
 # --- Lifecycle -----------------------------------------------------------------------------
@@ -241,9 +271,12 @@ async def enforce_keep_count(db: AsyncSession) -> None:
             .order_by(DatabaseBackup.completed_at.desc(), DatabaseBackup.id.desc())
         )
     ).all()
-    for old in waiting[max(1, schedule.keep_count):]:
+    removed = waiting[max(1, schedule.keep_count):]
+    for old in removed:
         await discard(db, old, "EXPIRED")
     await db.commit()
+    for old in removed:
+        notify_backup_event(old.id, "EXPIRED")
 
 
 async def expire_stale(db: AsyncSession) -> int:
@@ -261,6 +294,8 @@ async def expire_stale(db: AsyncSession) -> int:
     for backup in stale:
         await discard(db, backup, "EXPIRED")
     await db.commit()
+    for backup in stale:
+        notify_backup_event(backup.id, "EXPIRED")
     return len(stale)
 
 
@@ -282,6 +317,8 @@ async def sweep_orphans(db: AsyncSession, min_age: timedelta = timedelta(hours=1
     for path in backup_dir().iterdir():
         if path.suffix not in (".dump", ".part") or path.name in owned:
             continue
+        if path.name.startswith(("pre-restore-", "restore-upload-")) and _restoring():
+            continue  # in use by the running restore
         try:
             if path.stat().st_mtime < cutoff:
                 path.unlink()
@@ -376,6 +413,19 @@ async def run_due_schedule() -> Optional[int]:
         return backup.id
 
 
+async def _seconds_until_next_check() -> float:
+    """Wake at the scheduled minute itself (not up to a minute late), at least once a minute."""
+    try:
+        async with AsyncSessionLocal() as db:
+            schedule = await db.get(BackupSchedule, 1)
+            due = _aware(schedule.next_run_at) if schedule and schedule.enabled else None
+    except Exception:
+        return SCHEDULER_INTERVAL_SECONDS
+    if due is None:
+        return SCHEDULER_INTERVAL_SECONDS
+    return max(1.0, min(SCHEDULER_INTERVAL_SECONDS, (due - _now()).total_seconds() + 0.5))
+
+
 async def _scheduler_loop(stop: asyncio.Event) -> None:
     try:
         async with AsyncSessionLocal() as db:
@@ -384,6 +434,12 @@ async def _scheduler_loop(stop: asyncio.Event) -> None:
         logger.exception("Could not tidy interrupted backups")
     while not stop.is_set():
         try:
+            if _restoring():  # the database is being replaced: check again shortly
+                await asyncio.wait_for(stop.wait(), timeout=5)
+                continue
+        except asyncio.TimeoutError:
+            continue
+        try:
             await run_due_schedule()
             async with AsyncSessionLocal() as db:
                 await expire_stale(db)
@@ -391,7 +447,7 @@ async def _scheduler_loop(stop: asyncio.Event) -> None:
         except Exception:
             logger.exception("Backup scheduler iteration failed")
         try:
-            await asyncio.wait_for(stop.wait(), timeout=SCHEDULER_INTERVAL_SECONDS)
+            await asyncio.wait_for(stop.wait(), timeout=await _seconds_until_next_check())
         except asyncio.TimeoutError:
             pass
 
@@ -462,31 +518,91 @@ def _size(size: Optional[int]) -> str:
     return f"{value:.1f} GB"
 
 
-async def notify_scheduled_result(db: AsyncSession, backup: DatabaseBackup) -> None:
-    """Platform notification: kept until administrators sign in; emailed per platform settings."""
+BACKUP_EVENTS = {
+    # event: (notification type, title)
+    "READY": ("BACKUP_READY", "Database backup ready to download"),
+    "FAILED": ("BACKUP_FAILED", "Database backup failed"),
+    "DOWNLOADED": ("BACKUP_DELETED", "Database backup downloaded and deleted from the server"),
+    "DISCARDED": ("BACKUP_DELETED", "Database backup deleted without download"),
+    "EXPIRED": ("BACKUP_DELETED", "Database backup removed from the server"),
+}
+
+
+def _local_time(value: Optional[datetime]) -> str:
+    if value is None:
+        return "-"
+    try:
+        zone = ZoneInfo("Africa/Douala")
+    except Exception:
+        zone = timezone.utc
+    return _aware(value).astimezone(zone).strftime("%d %b %Y, %H:%M (%Z)")
+
+
+def _event_text(backup: DatabaseBackup, event: str, actor: Optional[str]) -> tuple[str, list[tuple[str, str]]]:
+    kind = {"MANUAL": "on-demand", "SCHEDULED": "scheduled", "PRE_RESTORE": "safety (before restore)"}.get(backup.kind, backup.kind.lower())
+    name = backup.filename or f"backup #{backup.id}"
+    if event == "READY":
+        body = (
+            f"The {kind} backup {name} ({_size(backup.size_bytes)}) is ready.\n\n"
+            "Open Platform > Database backups to download it, then mark it as downloaded so it is "
+            "deleted from the server."
+        )
+    elif event == "FAILED":
+        body = f"The {kind} backup could not be made: {backup.error or 'unknown error'}."
+    elif event == "DOWNLOADED":
+        body = (
+            f"The {kind} backup {name} was downloaded"
+            + (f" by {actor}" if actor else "")
+            + " and confirmed, so it was deleted from the server. Keep the downloaded file in a safe place."
+        )
+    elif event == "DISCARDED":
+        body = f"The {kind} backup {name} was deleted from the server without being downloaded" + (f" by {actor}." if actor else ".")
+    else:  # EXPIRED
+        body = (
+            f"The {kind} backup {name} was removed from the server automatically because it was not downloaded in time "
+            "or newer scheduled backups replaced it."
+        )
+    details = [
+        ("Backup", name),
+        ("Type", kind.capitalize()),
+        ("Size", _size(backup.size_bytes) if backup.size_bytes else "-"),
+        ("Made at", _local_time(backup.completed_at or backup.created_at)),
+    ]
+    if event == "DOWNLOADED":
+        details.append(("Deleted at", _local_time(backup.deleted_at)))
+    if backup.sha256 and event in ("READY", "DOWNLOADED"):
+        details.append(("SHA-256", backup.sha256))
+    return body, details
+
+
+async def _notify_backup_event(backup_id: int, event: str, actor_id: Optional[int]) -> None:
     try:
         from app.modules.invitations.service import create_platform_notifications, emit_platform_notifications
 
-        if backup.status == "READY":
-            title = "Database backup ready to download"
-            body = (
-                f"The scheduled backup {backup.filename} ({_size(backup.size_bytes)}) is ready. "
-                "Open Platform > Database backups to download it, then mark it as downloaded "
-                "so it is deleted from the server."
+        async with AsyncSessionLocal() as db:
+            backup = await db.get(DatabaseBackup, backup_id)
+            if backup is None or event not in BACKUP_EVENTS:
+                return
+            actor = await db.get(User, actor_id) if actor_id else None
+            notification_type, title = BACKUP_EVENTS[event]
+            body, details = _event_text(backup, event, actor.name if actor else None)
+            rows = await create_platform_notifications(
+                db,
+                event_type=notification_type,
+                title=title,
+                body=body,
+                data={"backup_id": backup.id, "event": event, "link": "/platform/backups"},
+                system_event=True,
+                details=details,
             )
-            event = "BACKUP_READY"
-        else:
-            title = "Scheduled database backup failed"
-            body = f"The scheduled backup could not be made: {backup.error or 'unknown error'}."
-            event = "BACKUP_FAILED"
-        rows = await create_platform_notifications(
-            db,
-            event_type=event,
-            title=title,
-            body=body,
-            data={"backup_id": backup.id, "link": "/platform/backups"},
-        )
-        await db.commit()
-        await emit_platform_notifications(rows)
+            await db.commit()
+            await emit_platform_notifications(rows)
     except Exception:
-        logger.exception("Could not notify platform administrators about backup %s", backup.id)
+        logger.exception("Could not notify about backup %s (%s)", backup_id, event)
+
+
+def notify_backup_event(backup_id: int, event: str, actor_id: Optional[int] = None) -> None:
+    """In-app notification and email (administrators + Notification emails), in the background."""
+    task = asyncio.create_task(_notify_backup_event(backup_id, event, actor_id))
+    _notify_tasks.add(task)
+    task.add_done_callback(_notify_tasks.discard)

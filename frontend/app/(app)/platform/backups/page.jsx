@@ -7,7 +7,8 @@
  * until an administrator downloads them and marks them as downloaded.
  */
 import { useCallback, useEffect, useRef, useState } from "react";
-import { CalendarClock, CheckCircle2, DatabaseBackup, Download, HardDrive, Loader2, RefreshCw, Trash2 } from "lucide-react";
+import Link from "next/link";
+import { BellRing, CalendarClock, CheckCircle2, DatabaseBackup, Download, HardDrive, Loader2, RefreshCw, RotateCcw, Trash2 } from "lucide-react";
 import { api } from "@/lib/api/client";
 import { useI18n } from "@/components/providers/i18n-provider";
 import { Button } from "@/components/ui/button";
@@ -20,6 +21,9 @@ import {
     formatBytes,
     refreshWaitingBackups,
 } from "@/lib/backups";
+import { confirmDialog } from "@/lib/dialog";
+import { RestorePanel, confirmAndRestoreBackup } from "@/components/backups/restore-panel";
+import { useRestoreStore } from "@/lib/restore";
 
 const STATUS_STYLES = {
     PENDING: "bg-slate-100 text-slate-600 ring-slate-500/20",
@@ -181,7 +185,14 @@ export default function PlatformBackupsPage() {
     };
 
     const markDownloaded = async (backup) => {
-        if (!window.confirm(tr("Delete this backup from the server? Make sure the downloaded file is complete.")))
+        const confirmed = await confirmDialog({
+            title: "Delete this backup from the server?",
+            message: "Make sure the downloaded file is complete before you continue. The server copy cannot be recovered.",
+            details: [`${backup.filename} · ${formatBytes(backup.size_bytes)}`],
+            tone: "danger",
+            confirmLabel: "Delete from server",
+        });
+        if (!confirmed)
             return;
         setBusyId(backup.id);
         setError(null);
@@ -199,7 +210,14 @@ export default function PlatformBackupsPage() {
     };
 
     const discard = async (backup) => {
-        if (!window.confirm(tr("Delete this backup from the server without downloading it?")))
+        const confirmed = await confirmDialog({
+            title: "Delete without downloading?",
+            message: "This backup has not been downloaded. Once deleted from the server it cannot be recovered.",
+            details: [`${backup.filename} · ${formatBytes(backup.size_bytes)}`],
+            tone: "danger",
+            confirmLabel: "Delete backup",
+        });
+        if (!confirmed)
             return;
         setBusyId(backup.id);
         try {
@@ -240,6 +258,25 @@ export default function PlatformBackupsPage() {
         }
     };
 
+    // Refresh by itself when the scheduled time passes and while a backup is being
+    // prepared, so "Last run" and the waiting list update without reloading.
+    const nextRunAt = data?.schedule?.enabled ? data.schedule.next_run_at : null;
+    const anyRunning = (data?.items || []).some((item) => item.status === "PENDING" || item.status === "RUNNING");
+    useEffect(() => {
+        if (anyRunning) {
+            const timer = setTimeout(load, 3000);
+            return () => clearTimeout(timer);
+        }
+        if (!nextRunAt)
+            return undefined;
+        const wait = new Date(nextRunAt).getTime() - Date.now() + 5000;
+        if (wait > 6 * 60 * 60 * 1000)
+            return undefined; // far away: the push notification or a later visit covers it
+        const timer = setTimeout(load, wait > 0 ? wait : 15000); // overdue: check every 15s until the run shows up
+        return () => clearTimeout(timer);
+    }, [nextRunAt, anyRunning, load, data]);
+
+    const restoring = useRestoreStore((state) => state.status?.state === "running");
     const items = data?.items || [];
     const waiting = data?.waiting || [];
     const history = usePagination(items, 10);
@@ -320,6 +357,10 @@ export default function PlatformBackupsPage() {
                                 <p className="mt-1 text-sm text-slate-500">
                                     {tr("Run even when nobody is signed in. Platform administrators are notified, and each backup waits on the server until it is downloaded and marked as downloaded.")}
                                 </p>
+                                <Link href="/platform/configuration#notification-emails" className="mt-2 inline-flex items-center gap-1.5 text-xs font-medium text-indigo-600 hover:text-indigo-700">
+                                    <BellRing className="h-3.5 w-3.5" aria-hidden="true" />
+                                    {tr("Emails for backup events: manage notification emails")}
+                                </Link>
                             </div>
                             <Toggle checked={Boolean(schedule.enabled)} onChange={(value) => setField("enabled", value)} label={tr("Scheduled backups")} />
                         </div>
@@ -409,6 +450,17 @@ export default function PlatformBackupsPage() {
                                                 >
                                                     <CheckCircle2 className="mr-1.5 h-4 w-4" aria-hidden="true" />{tr("Mark as downloaded")}
                                                 </Button>
+                                                <Button
+                                                    type="button"
+                                                    size="sm"
+                                                    variant="outline"
+                                                    onClick={() => confirmAndRestoreBackup(backup, setError)}
+                                                    disabled={busyId === backup.id || restoring}
+                                                    title={tr("Restore the database from this backup")}
+                                                    className="text-amber-700 hover:bg-amber-50 hover:text-amber-800"
+                                                >
+                                                    <RotateCcw className="mr-1.5 h-4 w-4" aria-hidden="true" />{tr("Restore")}
+                                                </Button>
                                                 <Button type="button" size="sm" variant="outline" onClick={() => discard(backup)} disabled={busyId === backup.id} aria-label={tr("Delete without downloading")} title={tr("Delete without downloading")}>
                                                     <Trash2 className="h-4 w-4" aria-hidden="true" />
                                                 </Button>
@@ -421,6 +473,9 @@ export default function PlatformBackupsPage() {
                     </table>
                 </div>
             </section>
+
+            {/* Restore */}
+            <RestorePanel disabled={data && !data.available} onFinished={load} />
 
             {/* History */}
             <section className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">

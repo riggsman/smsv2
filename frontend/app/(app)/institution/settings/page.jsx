@@ -12,6 +12,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { NotificationProviderCard } from "@/components/settings/notification-provider-card";
+import { confirmDialog } from "@/lib/dialog";
 const DATE_FIELDS = [
     "academic_year_start_date",
     "academic_year_end_date",
@@ -277,9 +278,15 @@ export default function InstitutionSettingsPage() {
     const resetCalendar = async () => {
         if (!selectedCalendar?.has_override)
             return;
-        const confirmed = window.confirm(isFrench
-            ? `Retirer la surcharge ${selectedAcademicYear} et revenir au calendrier de la plateforme ?`
-            : `Remove the ${selectedAcademicYear} override and return to the platform calendar?`);
+        const confirmed = await confirmDialog({
+            title: isFrench ? "Retirer la surcharge du calendrier ?" : "Remove the calendar override?",
+            message: isFrench
+                ? `Retirer la surcharge ${selectedAcademicYear} et revenir au calendrier de la plateforme ?`
+                : `Remove the ${selectedAcademicYear} override and return to the platform calendar?`,
+            tone: "warning",
+            confirmLabel: isFrench ? "Retirer la surcharge" : "Remove override",
+            cancelLabel: isFrench ? "Annuler" : "Cancel",
+        });
         if (!confirmed)
             return;
         setCalendarResetting(true);

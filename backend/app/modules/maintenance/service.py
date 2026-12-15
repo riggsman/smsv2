@@ -55,9 +55,28 @@ def forget_cached_state() -> None:
     _cache = None
 
 
+# Set while the database is being restored: everyone but platform administrators
+# is refused without reading the database (which is being replaced), and no
+# maintenance emails are sent.
+_restore_message: Optional[str] = None
+RESTORE_MESSAGE = "EduSphere is restoring its data. Please try again in a few minutes."
+
+
+def set_restore_in_progress(active: bool) -> None:
+    global _restore_message
+    _restore_message = RESTORE_MESSAGE if active else None
+    forget_cached_state()
+
+
+def restore_in_progress() -> bool:
+    return _restore_message is not None
+
+
 async def maintenance_state(db: AsyncSession, *, fresh: bool = False) -> MaintenanceState:
     """The current state, re-read from the database at most every few seconds."""
     global _cache
+    if _restore_message is not None:
+        return MaintenanceState(enabled=True, message=_restore_message)
     now = time.monotonic()
     if not fresh and _cache is not None and now - _cache[0] < CACHE_SECONDS:
         return _cache[1]
