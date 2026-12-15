@@ -14,6 +14,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle, } from "@/components/ui/card";
 import { Alert, AlertDescription } from "@/components/ui/alert";
+import { fileToDataUri, LOGO_TYPES, logoFileError } from "@/lib/branding";
 const INSTITUTION_TYPES = [
     { value: "PRIMARY", labelKey: "auth.primary" },
     { value: "SECONDARY", labelKey: "auth.secondary" },
@@ -31,6 +32,26 @@ export default function Register() {
     const [error, setError] = useState(null);
     const [submitted, setSubmitted] = useState(false);
     const [created, setCreated] = useState(null);
+    const [logoFile, setLogoFile] = useState(null);
+    const [logoPreview, setLogoPreview] = useState(null);
+    const [logoError, setLogoError] = useState(null);
+    const chooseLogo = async (file) => {
+        setLogoError(null);
+        if (!file) {
+            setLogoFile(null);
+            setLogoPreview(null);
+            return;
+        }
+        const problem = logoFileError(file);
+        if (problem) {
+            setLogoError(tx("common.the-logo-must-be-a-png-jpeg-or-webp-image-of-1-mb-or-less"));
+            setLogoFile(null);
+            setLogoPreview(null);
+            return;
+        }
+        setLogoFile(file);
+        setLogoPreview(await fileToDataUri(file));
+    };
     const requestForm = useForm({
         resolver: zodResolver(registrationRequestSchema),
         defaultValues: {
@@ -126,6 +147,7 @@ export default function Register() {
                 password: values.password,
                 language: values.language,
                 invitation_token: inviteToken,
+                logo: logoPreview || undefined,
             });
             setSession(res.access_token, res.refresh_token, mapSessionUser(res.user));
             document.cookie = `access_token=${res.access_token}; path=/; max-age=86400; sameSite=lax`;
@@ -159,7 +181,7 @@ export default function Register() {
                                         _jsxs("div", { className: "grid gap-4 sm:grid-cols-2", children: [_jsxs("div", { children: [_jsx(Label, { htmlFor: "inviteSection", children: tx("common.section") }), _jsxs("select", { id: "inviteSection", className: selectClass, ...acceptForm.register("section"), children: [_jsx("option", { value: "FR", children: "Francophone" }), _jsx("option", { value: "EN", children: "Anglophone" }), _jsx("option", { value: "BILINGUAL", children: tx("common.bilingual") })] })] }), _jsxs("div", { children: [_jsx(Label, { htmlFor: "inviteCity", children: tx("common.city") }), _jsx(Input, { id: "inviteCity", ...acceptForm.register("city") })] })] }),
                                         _jsxs("div", { children: [_jsx(Label, { htmlFor: "inviteAdminName", children: tx("common.administrator-name") }), _jsx(Input, { id: "inviteAdminName", ...acceptForm.register("adminName") }), fieldError("adminName")] }),
                                         _jsxs("div", { className: "grid gap-4 sm:grid-cols-2", children: [_jsxs("div", { children: [_jsx(Label, { htmlFor: "acceptEmail", children: tx("common.email") }), _jsx(Input, { id: "acceptEmail", type: "email", value: invitation.email, readOnly: true, disabled: true })] }), _jsxs("div", { children: [_jsx(Label, { htmlFor: "inviteWhatsapp", children: tx("common.whatsapp-number") }), _jsx(Input, { id: "inviteWhatsapp", placeholder: "+237...", ...acceptForm.register("whatsapp") }), fieldError("whatsapp")] })] }),
-                                        _jsxs("div", { className: "grid gap-4 sm:grid-cols-2", children: [_jsxs("div", { children: [_jsx(Label, { htmlFor: "acceptPassword", children: tx("auth.password") }), _jsx(Input, { id: "acceptPassword", type: "password", autoComplete: "new-password", ...acceptForm.register("password") }), fieldError("password")] }), _jsxs("div", { children: [_jsx(Label, { htmlFor: "acceptConfirmPassword", children: tx("auth.confirm-password") }), _jsx(Input, { id: "acceptConfirmPassword", type: "password", autoComplete: "new-password", ...acceptForm.register("confirmPassword") }), fieldError("confirmPassword")] })] }),
+                                        _jsxs("div", { children: [_jsx(Label, { htmlFor: "acceptLogo", children: tx("common.school-logo-optional") }), _jsxs("div", { className: "mt-1 flex items-center gap-3", children: [_jsx("div", { className: "flex h-14 w-14 items-center justify-center overflow-hidden rounded-md border bg-white", children: logoPreview ? _jsx("img", { src: logoPreview, alt: "", className: "max-h-full max-w-full object-contain" }) : _jsx("span", { className: "text-[10px] text-gray-400", children: tx("common.no-logo") }) }), _jsx(Input, { id: "acceptLogo", type: "file", accept: LOGO_TYPES, onChange: (event) => chooseLogo(event.target.files?.[0]) })] }), _jsx("p", { className: "mt-1 text-xs text-gray-500", children: tx("common.png-jpeg-or-webp-1-mb-max-the-platform-logo-is-used-until-you-add-one") }), logoError && _jsx("p", { className: "mt-1 text-sm text-red-600", children: logoError })] }), _jsxs("div", { className: "grid gap-4 sm:grid-cols-2", children: [_jsxs("div", { children: [_jsx(Label, { htmlFor: "acceptPassword", children: tx("auth.password") }), _jsx(Input, { id: "acceptPassword", type: "password", autoComplete: "new-password", ...acceptForm.register("password") }), fieldError("password")] }), _jsxs("div", { children: [_jsx(Label, { htmlFor: "acceptConfirmPassword", children: tx("auth.confirm-password") }), _jsx(Input, { id: "acceptConfirmPassword", type: "password", autoComplete: "new-password", ...acceptForm.register("confirmPassword") }), fieldError("confirmPassword")] })] }),
                                         languageToggle,
                                         _jsx(Button, { type: "submit", className: "w-full", disabled: acceptForm.formState.isSubmitting, children: acceptForm.formState.isSubmitting
                                                 ? tx("common.saving")

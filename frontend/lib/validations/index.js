@@ -74,6 +74,7 @@ export const subjectSchema = z.object({
     code: z.string().optional(),
     cycle: z.string().optional(),
     credits: z.coerce.number().int().min(0, "Credits must be 0 or more").max(12, "Credits must be 12 or less").default(1),
+    coefficient: z.coerce.number().gt(0, "Coefficient must be more than 0").max(20, "Coefficient must be 20 or less").default(1),
 });
 // Field names match the backend API exactly (snake_case).
 export const assessmentSchema = z.object({

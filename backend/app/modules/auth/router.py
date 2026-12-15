@@ -212,6 +212,15 @@ async def register(payload: RegisterRequest, db: AsyncSession = Depends(get_db))
     if section not in ("FR", "EN", "BILINGUAL"):
         raise HTTPException(status_code=400, detail="Invalid section")
 
+    logo_data: bytes | None = None
+    if payload.logo:
+        from app.modules.branding.storage import LogoError, decode_data_uri
+
+        try:
+            logo_data = decode_data_uri(payload.logo)
+        except LogoError as exc:
+            raise HTTPException(status_code=422, detail=str(exc))
+
     if email:
         existing = await db.execute(
             select(User).where(User.email == email)
@@ -239,6 +248,11 @@ async def register(payload: RegisterRequest, db: AsyncSession = Depends(get_db))
     db.add(school)
     await db.flush()
     school.code = await generate_institution_code(db, school_name, school.id)
+    if logo_data:
+        from app.modules.branding.storage import save_logo
+
+        # MinIO first; the upload folder if MinIO is down (synced back later).
+        school.logo = await save_logo(f"schools/{school.id}", logo_data)
 
     user = User(
         school_id=school.id,

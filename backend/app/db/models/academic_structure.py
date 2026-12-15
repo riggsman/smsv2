@@ -1,8 +1,9 @@
 """SQLAlchemy models - Academic Structure."""
 
 from datetime import datetime
+from decimal import Decimal
 from typing import Optional, List
-from sqlalchemy import String, Integer, Text, DateTime, ForeignKey, Index, UniqueConstraint, func
+from sqlalchemy import String, Integer, Numeric, Text, DateTime, ForeignKey, Index, UniqueConstraint, func
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
 from app.db.base import Base
@@ -88,6 +89,9 @@ class Subject(Base):
     code: Mapped[Optional[str]] = mapped_column(String(20), nullable=True)
     cycle: Mapped[Optional[str]] = mapped_column(String(30), nullable=True)
     credits: Mapped[int] = mapped_column(Integer, nullable=False, default=1, server_default="1")  # GPA weight (higher education)
+    coefficient: Mapped[Decimal] = mapped_column(
+        Numeric(5, 2), nullable=False, default=Decimal("1"), server_default="1"
+    )  # Weight of the subject in a school average (primary / secondary)
     department: Mapped[Optional[str]] = mapped_column(String(80), nullable=True)
     level: Mapped[Optional[str]] = mapped_column(String(20), nullable=True)
     semester: Mapped[Optional[str]] = mapped_column(String(20), nullable=True)

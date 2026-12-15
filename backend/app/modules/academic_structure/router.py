@@ -691,6 +691,7 @@ async def create_subject(
         code=payload.code,
         cycle=payload.cycle,
         credits=payload.credits,
+        coefficient=payload.coefficient,
         department=payload.department,
         level=payload.level,
         semester=payload.semester,

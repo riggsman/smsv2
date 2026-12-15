@@ -43,7 +43,7 @@ def test_email_adapter_sets_deliverability_headers(monkeypatch):
         from_name="EduSphere",
     )
     sent = adapter.send(
-        to_email="paysikatest@gmail.com",
+        to_email="eyamberigobert2017@gmail.com",
         subject="Your EduSphere invitation",
         body_text="Complete registration",
         body_html="<p>Complete registration</p>",
@@ -59,6 +59,6 @@ def test_email_adapter_sets_deliverability_headers(monkeypatch):
     assert "EduSphere" in message["From"]
     assert "wireitapp@gmail.com" in message["From"]
     assert message["Reply-To"] == "wireitapp@gmail.com"
-    assert message["To"] == "paysikatest@gmail.com"
+    assert message["To"] == "eyamberigobert2017@gmail.com"
     assert message.get_content_type() == "multipart/mixed"
     assert any(part.get_content_type() == "multipart/alternative" for part in message.walk())

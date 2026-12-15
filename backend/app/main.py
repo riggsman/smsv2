@@ -40,6 +40,12 @@ from app.modules.curriculum import router as curriculum_router
 from app.modules.teachers import router as teachers_router
 from app.modules.admission import router as admission_router
 from app.modules.class_list.router import router as class_list_router
+from app.modules.branding.router import institution_router as branding_institution_router
+from app.modules.branding.router import platform_router as branding_platform_router
+from app.modules.branding.router import public_router as branding_public_router
+from app.modules.branding.storage import start_logo_sync, stop_logo_sync
+from app.modules.documents.router import public_router as documents_public_router
+from app.modules.documents.router import router as documents_router
 from app.modules.academics import router as academics_router
 from app.modules.transcripts import router as transcripts_router
 from app.modules.performance.router import router as performance_router
@@ -84,9 +90,12 @@ async def lifespan(app: FastAPI):
     during deployment, not on every app start, to avoid blocking the server.
     """
     reminder_task, reminder_stop = start_reminder_scheduler()
+    # Logos saved locally while MinIO was down are moved back once it answers.
+    logo_task, logo_stop = start_logo_sync()
     try:
         yield
     finally:
+        await stop_logo_sync(logo_task, logo_stop)
         await stop_reminder_scheduler(reminder_task, reminder_stop)
 
 
@@ -213,6 +222,11 @@ def create_app() -> FastAPI:
     app.include_router(family_portal_router, prefix="/api/v1/family", tags=["Family Portal"])
     app.include_router(notes_router, prefix="/api/v1/notes", tags=["Class notes"])
     app.include_router(exports_router, prefix="/api/v1/exports", tags=["Exports"])
+    app.include_router(documents_router, prefix="/api/v1/documents", tags=["Documents"])
+    app.include_router(documents_public_router, prefix="/api/v1/documents", tags=["Documents"])
+    app.include_router(branding_public_router, prefix="/api/v1/branding", tags=["Branding"])
+    app.include_router(branding_platform_router, prefix="/api/v1/platform", tags=["Branding"])
+    app.include_router(branding_institution_router, prefix="/api/v1/institution", tags=["Branding"])
     app.include_router(timetable_router, prefix="/api/v1/timetable", tags=["Timetable"])
     app.include_router(reports_router, prefix="/api/v1/reports", tags=["Reports"])
     app.include_router(university_router, prefix="/api/v1/university", tags=["University"])

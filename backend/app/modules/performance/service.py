@@ -115,6 +115,7 @@ def _course_block(subject: Subject, graded: list[tuple[Grade, Assessment]], scal
         "name": subject.name,
         "code": subject.code,
         "credits": subject.credits,
+        "coefficient": float(subject.coefficient or 1),
         "components": components,
         "total_percent": total_percent,
         "average_20": average_20,
@@ -207,7 +208,12 @@ async def _period(
         for subject in sorted(registered, key=lambda s: s.name)
     ]
     graded = [c for c in courses if c["average_20"] is not None]
-    average_20 = round(sum(c["average_20"] for c in graded) / len(graded), 2) if graded else None
+    # School average: each subject counts by its coefficient (1 when unset).
+    coefficient_total = sum(c["coefficient"] for c in graded)
+    average_20 = (
+        round(sum(c["average_20"] * c["coefficient"] for c in graded) / coefficient_total, 2)
+        if graded and coefficient_total > 0 else None
+    )
 
     gpa = None
     gpa_status = "NOT_APPLICABLE"

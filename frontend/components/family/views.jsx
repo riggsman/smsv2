@@ -11,11 +11,13 @@ import { NotesPanel } from "@/components/notes/panel";
 import { useFamily } from "./context";
 import { useGreeting } from "@/lib/greeting";
 import { tx } from "@/lib/i18n/translate";
-const DAY = ["", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
+import { FamilyDocuments } from "./documents";
+import { downloadsDisabledMessage, isDownloadBlocked, useDownloadsAllowed } from "@/lib/downloads";
+const DAY = ["", "common.monday", "common.tuesday", "common.wednesday", "common.thursday", "common.friday", "common.saturday", "common.sunday"];
 function greeting(part, name) {
     const words = name.split(" ").filter(Boolean);
     const titled = /^(mr|mrs|ms|miss|dr|mme)$/i.test(words[0] || "");
-    const who = titled ? name : words[0] || "there";
+    const who = titled ? name : words[0] || tx("common.there");
     return `${part}, ${who}`;
 }
 function classLine(student) {
@@ -48,7 +50,7 @@ function ChildBar() {
     return (_jsx("div", { className: `${styles.actions} ${styles.noPrint}`, children: students.map((item) => (_jsx("button", { type: "button", className: item.id === student.id ? styles.btn : styles.btnGhost, onClick: () => setSelectedId(item.id), children: item.name }, item.id))) }));
 }
 function Limited({ student }) {
-    return (_jsx(Card, { children: _jsxs(Empty, { children: [student.name, " is linked as ", student.relationship.toLowerCase(), ", and the school has not confirmed that link. Records stay hidden until it is verified."] }) }));
+    return (_jsx(Card, { children: _jsxs(Empty, { children: [student.name, " ", tx("common.is-linked-as"), " ", student.relationship.toLowerCase(), ". ", tx("common.records-hidden-until-verified")] }) }));
 }
 function NoStudent() {
     const { role } = useFamily();
@@ -59,7 +61,9 @@ function NoStudent() {
 function downloadReceipt(payment) {
     if (!payment.receipt_id)
         return;
-    void api.download(`/fees/receipts/${payment.receipt_id}/download`, `${payment.receipt_number || "receipt"}.pdf`);
+    api.download(`/fees/receipts/${payment.receipt_id}/download`, `${payment.receipt_number || "receipt"}.pdf`).catch((caught) => {
+        window.alert(isDownloadBlocked(caught) ? downloadsDisabledMessage() : caught?.message || tx("common.the-document-could-not-be-generated"));
+    });
 }
 function Dashboard() {
     const { role, name, student, performance } = useFamily();
@@ -73,38 +77,38 @@ function Dashboard() {
     const confirmed = (student.payments || []).filter((payment) => payment.status === "CONFIRMED").slice(0, 5);
     const subtitle = role === "PARENT"
         ? `${student.name} · ${classLine(student)}${year ? ` · ${year}` : ""}`
-        : `${classLine(student)}${year ? ` · ${year}` : ""}${term ? ` · ${university ? "Semester" : "Term"} ${term}` : ""}`;
+        : `${classLine(student)}${year ? ` · ${year}` : ""}${term ? ` · ${university ? tx("common.semester") : tx("common.term")} ${term}` : ""}`;
     return (_jsxs(_Fragment, { children: [
-        _jsx(PageHead, { eyebrow: role === "PARENT" ? "PARENT" : "STUDENT", title: greeting(part, role === "PARENT" ? name : student.name), subtitle: subtitle }),
+        _jsx(PageHead, { eyebrow: role === "PARENT" ? tx("common.parent") : tx("common.student"), title: greeting(part, role === "PARENT" ? name : student.name), subtitle: subtitle }),
         _jsx(ChildBar, {}),
         student.limited ? (_jsx(Limited, { student: student })) : (_jsxs(_Fragment, { children: [
             _jsxs(KpiGrid, { children: [
-                _jsx(Kpi, { label: "Class", value: student.class_name || "—", note: student.stream_name || student.academic_year || "No active enrolment" }),
-                _jsx(Kpi, { label: "Attendance", value: formatPercent(student.attendance.rate, 1), note: student.attendance.marked ? `${student.attendance.marked} marks recorded` : "No attendance recorded" }),
-                _jsx(Kpi, { label: "Published average", value: average == null ? "—" : `${average.toFixed(1)}/20`, note: performance ? `${performance.summary.graded_courses} graded subjects` : "No published results yet" }),
-                _jsx(Kpi, { label: "Subjects", value: String(student.subjects.length || performance?.summary.registered_courses || 0), note: "Assigned to this class" }),
-                role === "PARENT" ? _jsx(Kpi, { label: "Fee balance", value: formatMoney(student.fees.balance), note: "Unpaid invoices" }) : null,
+                _jsx(Kpi, { label: tx("common.class"), value: student.class_name || "—", note: student.stream_name || student.academic_year || tx("common.no-active-enrolment") }),
+                _jsx(Kpi, { label: tx("common.attendance"), value: formatPercent(student.attendance.rate, 1), note: student.attendance.marked ? `${student.attendance.marked} ${tx("common.marks-recorded")}` : tx("common.no-attendance-recorded") }),
+                _jsx(Kpi, { label: tx("common.published-average"), value: average == null ? "—" : `${average.toFixed(1)}/20`, note: performance ? `${performance.summary.graded_courses} ${tx("common.graded-subjects").toLowerCase()}` : tx("common.no-published-results-yet") }),
+                _jsx(Kpi, { label: tx("common.subjects"), value: String(student.subjects.length || performance?.summary.registered_courses || 0), note: tx("common.assigned-to-this-class") }),
+                role === "PARENT" ? _jsx(Kpi, { label: tx("common.fee-balance"), value: formatMoney(student.fees.balance), note: tx("common.unpaid-invoices") }) : null,
             ] }),
             _jsxs("div", { className: styles.gridEven, children: [
                 _jsxs(Card, { children: [
-                    _jsx(CardHead, { title: "Today's lessons", subtitle: student.academic_year || undefined }),
+                    _jsx(CardHead, { title: tx("common.today-s-lessons"), subtitle: student.academic_year || undefined }),
                     _jsx(TodayLessons, { student: student }),
                 ] }),
                 _jsxs(Card, { children: [
-                    _jsx(CardHead, { title: "Attendance" }),
-                    _jsxs("p", { className: styles.sub, children: ["Present ", student.attendance.present, " · Late ", student.attendance.late, " · Absent ", student.attendance.absent, " · Excused ", student.attendance.excused] }),
+                    _jsx(CardHead, { title: tx("common.attendance") }),
+                    _jsxs("p", { className: styles.sub, children: [tx("common.present"), " ", student.attendance.present, " · ", tx("common.late"), " ", student.attendance.late, " · ", tx("common.absent"), " ", student.attendance.absent, " · ", tx("common.excused"), " ", student.attendance.excused] }),
                     _jsx(Pill, { tone: rateTone(student.attendance.rate), children: formatPercent(student.attendance.rate, 1) }),
                 ] }),
             ] }),
             role === "PARENT" ? (_jsxs(Card, { children: [
-                _jsx(CardHead, { title: "Payments", subtitle: "Confirmed payments for this child" }),
-                confirmed.length ? (_jsx(Table, { head: ["Date", "Amount", "Receipt"], children: confirmed.map((payment) => (_jsxs("tr", { children: [
+                _jsx(CardHead, { title: tx("common.payments"), subtitle: tx("common.confirmed-payments-for-this-child") }),
+                confirmed.length ? (_jsx(Table, { head: [tx("common.date"), tx("common.amount"), tx("common.receipt")], children: confirmed.map((payment) => (_jsxs("tr", { children: [
                     _jsx("td", { children: formatDate(payment.created_at) }),
                     _jsx("td", { children: formatMoney(payment.amount) }),
                     _jsx("td", { children: payment.receipt_id
-                        ? (_jsx("button", { type: "button", className: styles.btnGhost, onClick: () => downloadReceipt(payment), children: payment.receipt_number || "Download" }))
+                        ? (_jsx("button", { type: "button", className: styles.btnGhost, disabled: !downloadsAllowed, title: downloadsAllowed ? undefined : downloadsDisabledMessage(), onClick: () => downloadReceipt(payment), children: payment.receipt_number || tx("common.download") }))
                         : "—" }),
-                ] }, payment.id))) })) : (_jsx(Empty, { children: "No confirmed payment yet." })),
+                ] }, payment.id))) })) : (_jsx(Empty, { children: tx("common.no-confirmed-payment-yet") })),
             ] })) : null,
         ] })),
     ] }));
@@ -114,14 +118,14 @@ function TodayLessons({ student }) {
     const day = today === 0 ? 7 : today;
     const rows = student.timetable.filter((lesson) => lesson.day === day);
     if (!rows.length)
-        return _jsx(Empty, { children: "No lessons on today's timetable." });
-    return (_jsx(Table, { head: ["Period", "Time", "Subject"], children: rows.map((lesson) => (_jsxs("tr", { children: [_jsx("td", { children: lesson.period }), _jsx("td", { children: lesson.start && lesson.end ? `${lesson.start}–${lesson.end}` : "—" }), _jsx("td", { children: lesson.subject })] }, lesson.id))) }));
+        return _jsx(Empty, { children: tx("common.no-lessons-scheduled-for-today") });
+    return (_jsx(Table, { head: [tx("common.period"), tx("common.time"), tx("common.subject")], children: rows.map((lesson) => (_jsxs("tr", { children: [_jsx("td", { children: lesson.period }), _jsx("td", { children: lesson.start && lesson.end ? `${lesson.start}–${lesson.end}` : "—" }), _jsx("td", { children: lesson.subject })] }, lesson.id))) }));
 }
 function Profile() {
     const { student, role } = useFamily();
     if (!student)
         return _jsx(NoStudent, {});
-    return (_jsxs(_Fragment, { children: [_jsx(PageHead, { eyebrow: "PROFILE", title: student.name, subtitle: classLine(student) }), _jsx(ChildBar, {}), _jsx(Card, { children: _jsxs(Table, { head: ["Detail", "Record"], children: [_jsxs("tr", { children: [_jsx("td", { children: "Class" }), _jsx("td", { children: classLine(student) })] }), _jsxs("tr", { children: [_jsx("td", { children: "Academic year" }), _jsx("td", { children: student.academic_year || "—" })] }), _jsxs("tr", { children: [_jsx("td", { children: "Registration year" }), _jsx("td", { children: student.registration_year || "—" })] }), _jsxs("tr", { children: [_jsx("td", { children: "Date of registration" }), _jsx("td", { children: formatDate(student.registered_at) })] }), _jsxs("tr", { children: [_jsx("td", { children: "Status" }), _jsx("td", { children: student.status })] }), _jsxs("tr", { children: [_jsx("td", { children: "Gender" }), _jsx("td", { children: student.gender || "—" })] }), _jsxs("tr", { children: [_jsx("td", { children: "Date of birth" }), _jsx("td", { children: formatDate(student.dob) })] }), role === "PARENT" ? _jsxs("tr", { children: [_jsx("td", { children: "Relationship" }), _jsx("td", { children: student.relationship })] }) : null, role === "PARENT" ? _jsxs("tr", { children: [_jsx("td", { children: "Link" }), _jsx("td", { children: student.verified ? "Verified" : "Waiting for the school" })] }) : null] }) })] }));
+    return (_jsxs(_Fragment, { children: [_jsx(PageHead, { eyebrow: tx("common.profile"), title: student.name, subtitle: classLine(student) }), _jsx(ChildBar, {}), _jsx(Card, { children: _jsxs(Table, { head: [tx("common.detail"), tx("common.record")], children: [_jsxs("tr", { children: [_jsx("td", { children: tx("common.class") }), _jsx("td", { children: classLine(student) })] }), _jsxs("tr", { children: [_jsx("td", { children: tx("common.academic-year") }), _jsx("td", { children: student.academic_year || "—" })] }), _jsxs("tr", { children: [_jsx("td", { children: tx("common.registration-year") }), _jsx("td", { children: student.registration_year || "—" })] }), _jsxs("tr", { children: [_jsx("td", { children: tx("common.date-of-registration") }), _jsx("td", { children: formatDate(student.registered_at) })] }), _jsxs("tr", { children: [_jsx("td", { children: tx("common.status") }), _jsx("td", { children: student.status })] }), _jsxs("tr", { children: [_jsx("td", { children: tx("common.gender") }), _jsx("td", { children: student.gender || "—" })] }), _jsxs("tr", { children: [_jsx("td", { children: tx("common.date-of-birth") }), _jsx("td", { children: formatDate(student.dob) })] }), role === "PARENT" ? _jsxs("tr", { children: [_jsx("td", { children: tx("common.relationship") }), _jsx("td", { children: student.relationship })] }) : null, role === "PARENT" ? _jsxs("tr", { children: [_jsx("td", { children: tx("common.link") }), _jsx("td", { children: student.verified ? tx("common.verified") : tx("common.waiting-for-the-school") })] }) : null] }) })] }));
 }
 function Subjects() {
     const { student, performance } = useFamily();
@@ -130,7 +134,7 @@ function Subjects() {
     if (student.limited)
         return _jsx(Limited, { student: student });
     const courses = performance?.courses ?? [];
-    return (_jsxs(_Fragment, { children: [_jsx(PageHead, { eyebrow: "ACADEMICS", title: "Subjects", subtitle: classLine(student) }), _jsx(ChildBar, {}), courses.length ? (_jsx(Card, { children: _jsx(Table, { head: ["Subject", "Published average", "Grade", "Trend"], children: courses.map((course) => (_jsxs("tr", { children: [_jsx("td", { children: course.name }), _jsx("td", { children: course.average_20 == null ? "—" : `${course.average_20.toFixed(1)}/20` }), _jsx("td", { children: course.grade || "—" }), _jsx("td", { children: _jsx(Pill, { tone: course.trend === "IMPROVED" ? "good" : course.trend === "DECLINED" ? "bad" : "info", children: course.trend.replaceAll("_", " ").toLowerCase() }) })] }, course.name))) }) })) : student.subjects.length ? (_jsx(Card, { children: _jsx(Table, { head: ["Subject", "Code"], children: student.subjects.map((subject) => (_jsxs("tr", { children: [_jsx("td", { children: subject.name }), _jsx("td", { children: subject.code || "—" })] }, subject.id))) }) })) : (_jsx(Card, { children: _jsx(Empty, { children: "No subjects are assigned to this class yet." }) }))] }));
+    return (_jsxs(_Fragment, { children: [_jsx(PageHead, { eyebrow: tx("common.academics"), title: tx("common.subjects"), subtitle: classLine(student) }), _jsx(ChildBar, {}), courses.length ? (_jsx(Card, { children: _jsx(Table, { head: [tx("common.subject"), tx("common.published-average"), tx("common.grade"), tx("common.trend")], children: courses.map((course) => (_jsxs("tr", { children: [_jsx("td", { children: course.name }), _jsx("td", { children: course.average_20 == null ? "—" : `${course.average_20.toFixed(1)}/20` }), _jsx("td", { children: course.grade || "—" }), _jsx("td", { children: _jsx(Pill, { tone: course.trend === "IMPROVED" ? "good" : course.trend === "DECLINED" ? "bad" : "info", children: course.trend.replaceAll("_", " ").toLowerCase() }) })] }, course.name))) }) })) : student.subjects.length ? (_jsx(Card, { children: _jsx(Table, { head: [tx("common.subject"), tx("common.code")], children: student.subjects.map((subject) => (_jsxs("tr", { children: [_jsx("td", { children: subject.name }), _jsx("td", { children: subject.code || "—" })] }, subject.id))) }) })) : (_jsx(Card, { children: _jsx(Empty, { children: tx("common.no-subjects-are-assigned-to-this-class-yet") }) }))] }));
 }
 function Timetable() {
     const { student } = useFamily();
@@ -138,40 +142,40 @@ function Timetable() {
         return _jsx(NoStudent, {});
     if (student.limited)
         return _jsx(Limited, { student: student });
-    return (_jsxs(_Fragment, { children: [_jsx(PageHead, { eyebrow: "TIMETABLE", title: "Class timetable", subtitle: student.academic_year || classLine(student) }), _jsx(ChildBar, {}), _jsx(Card, { children: student.timetable.length ? (_jsx(Table, { head: ["Day", "Period", "Time", "Subject"], children: student.timetable.map((lesson) => (_jsxs("tr", { children: [_jsx("td", { children: DAY[lesson.day] || lesson.day }), _jsx("td", { children: lesson.period }), _jsx("td", { children: lesson.start && lesson.end ? `${lesson.start}–${lesson.end}` : "—" }), _jsx("td", { children: lesson.subject })] }, lesson.id))) })) : (_jsx(Empty, { children: "No timetable has been published for this class." })) })] }));
+    return (_jsxs(_Fragment, { children: [_jsx(PageHead, { eyebrow: tx("common.timetable"), title: tx("common.class-timetable"), subtitle: student.academic_year || classLine(student) }), _jsx(ChildBar, {}), _jsx(Card, { children: student.timetable.length ? (_jsx(Table, { head: [tx("common.day"), tx("common.period"), tx("common.time"), tx("common.subject")], children: student.timetable.map((lesson) => (_jsxs("tr", { children: [_jsx("td", { children: tx(DAY[lesson.day]) || lesson.day }), _jsx("td", { children: lesson.period }), _jsx("td", { children: lesson.start && lesson.end ? `${lesson.start}–${lesson.end}` : "—" }), _jsx("td", { children: lesson.subject })] }, lesson.id))) })) : (_jsx(Empty, { children: tx("common.no-timetable-published-for-this-student") })) })] }));
 }
 function examKind(exam) {
     return (exam.type || "").toUpperCase();
 }
 function examLabel(exam) {
     if (examKind(exam) === "SEQUENCE")
-        return exam.sequence ? `Sequence ${exam.sequence}` : "Sequence";
+        return exam.sequence ? `${tx("common.sequence")} ${exam.sequence}` : tx("common.sequence");
     if (examKind(exam) === "EXAM")
-        return "Exam";
+        return tx("common.exam");
     return exam.type || "—";
 }
 function Examinations({ examinations }) {
     const [kind, setKind] = useState("ALL");
     const rows = examinations.filter((exam) => kind === "ALL" || examKind(exam) === kind);
     const empty = kind === "SEQUENCE"
-        ? "No sequence records for this class."
+        ? tx("common.no-sequence-records-for-this-class")
         : kind === "EXAM"
-            ? "No exam records for this class."
-            : "No examinations are on the calendar for this class.";
+            ? tx("common.no-exam-records-for-this-class")
+            : tx("common.no-examinations-are-on-the-calendar-for-this-class");
     const filter = examinations.length ? (_jsxs("label", { className: styles.field, children: [
-        _jsx("span", { children: "Show" }),
+        _jsx("span", { children: tx("common.show") }),
         _jsxs("select", { className: styles.select, value: kind, onChange: (event) => setKind(event.target.value), children: [
-            _jsx("option", { value: "ALL", children: "All" }),
-            _jsx("option", { value: "SEQUENCE", children: "Sequence" }),
-            _jsx("option", { value: "EXAM", children: "Exam" }),
+            _jsx("option", { value: "ALL", children: tx("common.all") }),
+            _jsx("option", { value: "SEQUENCE", children: tx("common.sequence") }),
+            _jsx("option", { value: "EXAM", children: tx("common.exam") }),
         ] }),
     ] })) : null;
-    return (_jsx(Section, { title: "Examinations", action: filter, children: _jsx(Card, { children: rows.length ? (_jsx(Table, { head: ["Date", "Subject", "Type", "Term", "Published"], children: rows.map((exam) => (_jsxs("tr", { children: [
+    return (_jsx(Section, { title: tx("common.examinations"), action: filter, children: _jsx(Card, { children: rows.length ? (_jsx(Table, { head: [tx("common.date"), tx("common.subject"), tx("common.type"), tx("common.term"), tx("common.published")], children: rows.map((exam) => (_jsxs("tr", { children: [
         _jsx("td", { children: formatDate(exam.date) }),
         _jsx("td", { children: exam.subject }),
         _jsx("td", { children: examLabel(exam) }),
         _jsx("td", { children: exam.term }),
-        _jsx("td", { children: _jsx(Pill, { tone: exam.published ? "good" : "info", children: exam.published ? "Published" : "Scheduled" }) }),
+        _jsx("td", { children: _jsx(Pill, { tone: exam.published ? "good" : "info", children: exam.published ? tx("common.published") : tx("common.scheduled") }) }),
     ] }, exam.id))) })) : (_jsx(Empty, { children: empty })) }) }));
 }
 function Results() {
@@ -182,24 +186,29 @@ function Results() {
     if (student.limited)
         return _jsx(Limited, { student: student });
     const history = performance?.history ?? [];
-    return (_jsxs(_Fragment, { children: [_jsx(PageHead, { eyebrow: "RESULTS", title: "Published results", subtitle: "Unpublished marks are not shown.", children: history.length > 1 ? (_jsxs("label", { className: styles.field, children: [_jsx("span", { children: "Period" }), _jsx("select", { className: styles.select, value: period || `${performance?.student.academic_year}|${performance?.student.term}`, onChange: (event) => setPeriod(event.target.value), children: history.map((item) => (_jsxs("option", { value: `${item.academic_year}|${item.term}`, children: [item.academic_year, " \u00B7 ", university ? "Semester" : "Term", " ", item.term] }, `${item.academic_year}|${item.term}`))) })] })) : null }), _jsx(ChildBar, {}), !performance ? (_jsx(Card, { children: _jsx(Empty, { children: "No published results for this student yet." }) })) : (_jsxs(_Fragment, { children: [_jsxs(KpiGrid, { children: [_jsx(Kpi, { label: "Average", value: performance.summary.overall_average_20 == null ? "—" : `${performance.summary.overall_average_20.toFixed(1)}/20` }), _jsx(Kpi, { label: "Graded subjects", value: String(performance.summary.graded_courses), note: `${performance.summary.registered_courses} registered` })] }), _jsx(Section, { title: "Trend", children: _jsx(Card, { children: _jsx(TrendChart, { points: history.filter((item) => item.average_20 != null).map((item) => ({
+    return (_jsxs(_Fragment, { children: [_jsx(PageHead, { eyebrow: tx("common.results"), title: tx("common.published-results"), subtitle: tx("common.unpublished-marks-are-not-shown"), children: history.length > 1 ? (_jsxs("label", { className: styles.field, children: [_jsx("span", { children: tx("common.period") }), _jsx("select", { className: styles.select, value: period || `${performance?.student.academic_year}|${performance?.student.term}`, onChange: (event) => setPeriod(event.target.value), children: history.map((item) => (_jsxs("option", { value: `${item.academic_year}|${item.term}`, children: [item.academic_year, " \u00B7 ", tx(university ? "common.semester" : "common.term"), " ", item.term] }, `${item.academic_year}|${item.term}`))) })] })) : null }), _jsx(ChildBar, {}), !performance ? (_jsx(Card, { children: _jsx(Empty, { children: tx("common.no-published-results-for-this-student") }) })) : (_jsxs(_Fragment, { children: [_jsxs(KpiGrid, { children: [_jsx(Kpi, { label: tx("common.average"), value: performance.summary.overall_average_20 == null ? "—" : `${performance.summary.overall_average_20.toFixed(1)}/20` }), _jsx(Kpi, { label: tx("common.graded-subjects"), value: String(performance.summary.graded_courses), note: `${performance.summary.registered_courses} ${tx("common.registered").toLowerCase()}` })] }), _jsx(Section, { title: tx("common.trend"), children: _jsx(Card, { children: _jsx(TrendChart, { points: history.filter((item) => item.average_20 != null).map((item) => ({
                                     label: `${university ? "S" : "T"}${item.term}`,
                                     value: item.average_20 || 0,
-                                })) }) }) }), _jsx(Card, { children: _jsx(Table, { head: ["Subject", "Published average", "Grade", "Trend"], children: performance.courses.map((course) => (_jsxs("tr", { children: [_jsx("td", { children: course.name }), _jsx("td", { children: course.average_20 == null ? "—" : `${course.average_20.toFixed(1)}/20` }), _jsx("td", { children: course.grade || "—" }), _jsx("td", { children: _jsx(Pill, { tone: course.trend === "IMPROVED" ? "good" : course.trend === "DECLINED" ? "bad" : "info", children: course.trend.replaceAll("_", " ").toLowerCase() }) })] }, course.name))) }) })] })), _jsx(Examinations, { examinations: student.examinations }, student.id)] }));
+                                })) }) }) }), _jsx(Card, { children: _jsx(Table, { head: [tx("common.subject"), tx("common.published-average"), tx("common.grade"), tx("common.trend")], children: performance.courses.map((course) => (_jsxs("tr", { children: [_jsx("td", { children: course.name }), _jsx("td", { children: course.average_20 == null ? "—" : `${course.average_20.toFixed(1)}/20` }), _jsx("td", { children: course.grade || "—" }), _jsx("td", { children: _jsx(Pill, { tone: course.trend === "IMPROVED" ? "good" : course.trend === "DECLINED" ? "bad" : "info", children: course.trend.replaceAll("_", " ").toLowerCase() }) })] }, course.name))) }) })] })), _jsx(Examinations, { examinations: student.examinations }, student.id)] }));
 }
-const FEE_HOLD = "You cannot access this right now due to your outstanding fee.";
+const feeHoldMessage = () => tx("common.fee-hold-message");
 function Cards() {
     const { student } = useFamily();
     const [notice, setNotice] = useState(null);
+    const downloadsAllowed = useDownloadsAllowed();
     if (!student)
         return _jsx(NoStudent, {});
     if (student.limited)
         return _jsx(Limited, { student: student });
     const owing = Number(student.fees?.balance || 0) > 0;
-    const periodLabel = (card) => `${card.period_type === "SEMESTER" ? "Semester" : "Term"} ${card.term}`;
+    const periodLabel = (card) => `${card.period_type === "SEMESTER" ? tx("common.semester") : tx("common.term")} ${card.term}`;
     async function openCard(card, download) {
+        if (!downloadsAllowed) {
+            setNotice(downloadsDisabledMessage());
+            return;
+        }
         if (owing) {
-            setNotice(FEE_HOLD);
+            setNotice(feeHoldMessage());
             return;
         }
         const path = `/family/report-cards/${card.id}/file?disposition=${download ? "attachment" : "inline"}`;
@@ -212,26 +221,31 @@ function Cards() {
             setNotice(null);
         }
         catch (caught) {
-            const message = caught instanceof Error ? caught.message : FEE_HOLD;
-            setNotice(message.toLowerCase().includes("outstanding") ? FEE_HOLD : message);
+            if (isDownloadBlocked(caught)) {
+                setNotice(downloadsDisabledMessage());
+                return;
+            }
+            const message = caught instanceof Error ? caught.message : feeHoldMessage();
+            setNotice(message.toLowerCase().includes("outstanding") ? feeHoldMessage() : message);
         }
     }
     const links = (card) => (_jsxs("span", { className: styles.actions, children: [
-        _jsx("a", { href: "#report-card", className: styles.link, onClick: (event) => { event.preventDefault(); void openCard(card, false); }, children: "View" }),
-        _jsx("a", { href: "#report-card", className: styles.link, onClick: (event) => { event.preventDefault(); void openCard(card, true); }, children: "Download" }),
+        _jsx("a", { href: "#report-card", className: styles.link, onClick: (event) => { event.preventDefault(); void openCard(card, false); }, children: tx("common.view") }),
+        _jsx("a", { href: "#report-card", className: styles.link, onClick: (event) => { event.preventDefault(); void openCard(card, true); }, children: tx("common.download") }),
     ] }));
     return (_jsxs(_Fragment, { children: [
-        _jsx(PageHead, { eyebrow: "REPORT CARDS", title: "Report cards", subtitle: "Draft cards stay with the school until they are published." }),
+        _jsx(PageHead, { eyebrow: tx("common.report-cards"), title: tx("common.report-cards"), subtitle: tx("common.draft-cards-stay-with-the-school-until-they-are-published") }),
         _jsx(ChildBar, {}),
         _jsx(Card, { children: student.report_cards.length ? (_jsxs(_Fragment, { children: [
-            owing || notice ? (_jsx("p", { className: `${styles.note} ${styles.negative}`, children: notice || FEE_HOLD })) : null,
-            _jsx(Table, { head: ["Year", "Term", "Status", "Report card"], children: student.report_cards.map((card) => (_jsxs("tr", { children: [
+            owing || notice || !downloadsAllowed ? (_jsx("p", { className: `${styles.note} ${styles.negative}`, children: notice || (!downloadsAllowed ? downloadsDisabledMessage() : feeHoldMessage()) })) : null,
+            _jsx(Table, { head: [tx("common.year"), tx("common.term"), tx("common.status"), tx("common.report-card")], children: student.report_cards.map((card) => (_jsxs("tr", { children: [
                 _jsx("td", { children: card.academic_year }),
                 _jsx("td", { children: periodLabel(card) }),
                 _jsx("td", { children: _jsx(Pill, { tone: statusTone(card.status), children: card.status }) }),
                 _jsx("td", { children: links(card) }),
             ] }, card.id))) }),
-        ] })) : (_jsx(Empty, { children: "No published report card yet." })) }),
+        ] })) : (_jsx(Empty, { children: tx("common.no-published-report-card-yet") })) }),
+        _jsx(FamilyDocuments, { student: student }),
     ] }));
 }
 function Attendance() {
@@ -240,7 +254,7 @@ function Attendance() {
         return _jsx(NoStudent, {});
     if (student.limited)
         return _jsx(Limited, { student: student });
-    return (_jsxs(_Fragment, { children: [_jsx(PageHead, { eyebrow: "ATTENDANCE", title: "Attendance", subtitle: `${student.attendance.marked} marks on record` }), _jsx(ChildBar, {}), _jsxs(KpiGrid, { children: [_jsx(Kpi, { label: "Rate", value: formatPercent(student.attendance.rate, 1) }), _jsx(Kpi, { label: "Present", value: String(student.attendance.present) }), _jsx(Kpi, { label: "Absent", value: String(student.attendance.absent) }), _jsx(Kpi, { label: "Excused", value: String(student.attendance.excused) })] }), _jsx(Card, { children: student.attendance_rows.length ? (_jsx(Table, { head: ["Date", "Subject", "Status", "Reason", role === "PARENT" ? "Action" : ""], children: student.attendance_rows.map((row) => (_jsxs("tr", { children: [_jsx("td", { children: formatDate(row.date) }), _jsx("td", { children: row.subject }), _jsx("td", { children: _jsx(Pill, { tone: statusTone(row.status), children: row.status }) }), _jsx("td", { children: row.reason || "—" }), _jsx("td", { children: role === "PARENT" && row.status === "ABSENT" ? _jsx(Justify, { rowId: row.id, onDone: reload }) : null })] }, row.id))) })) : (_jsx(Empty, { children: "No attendance has been marked." })) })] }));
+    return (_jsxs(_Fragment, { children: [_jsx(PageHead, { eyebrow: tx("common.attendance"), title: tx("common.attendance"), subtitle: `${student.attendance.marked} ${tx("common.marks-on-record")}` }), _jsx(ChildBar, {}), _jsxs(KpiGrid, { children: [_jsx(Kpi, { label: tx("common.rate"), value: formatPercent(student.attendance.rate, 1) }), _jsx(Kpi, { label: tx("common.present"), value: String(student.attendance.present) }), _jsx(Kpi, { label: tx("common.absent"), value: String(student.attendance.absent) }), _jsx(Kpi, { label: tx("common.excused"), value: String(student.attendance.excused) })] }), _jsx(Card, { children: student.attendance_rows.length ? (_jsx(Table, { head: [tx("common.date"), tx("common.subject"), tx("common.status"), tx("common.reason"), role === "PARENT" ? tx("common.action") : ""], children: student.attendance_rows.map((row) => (_jsxs("tr", { children: [_jsx("td", { children: formatDate(row.date) }), _jsx("td", { children: row.subject }), _jsx("td", { children: _jsx(Pill, { tone: statusTone(row.status), children: row.status }) }), _jsx("td", { children: row.reason || "—" }), _jsx("td", { children: role === "PARENT" && row.status === "ABSENT" ? _jsx(Justify, { rowId: row.id, onDone: reload }) : null })] }, row.id))) })) : (_jsx(Empty, { children: tx("common.no-attendance-has-been-marked") })) })] }));
 }
 function Justify({ rowId, onDone }) {
     const [reason, setReason] = useState("");
@@ -253,10 +267,10 @@ function Justify({ rowId, onDone }) {
             onDone();
         }
         catch (caught) {
-            setMessage(caught instanceof Error ? caught.message : "Could not submit");
+            setMessage(caught instanceof Error ? caught.message : tx("common.could-not-submit"));
         }
     };
-    return (_jsxs("div", { className: styles.actions, children: [_jsx("input", { className: styles.search, value: reason, placeholder: "Reason", onChange: (event) => setReason(event.target.value) }), _jsx("button", { type: "button", className: styles.btn, disabled: !reason.trim(), onClick: () => void submit(), children: "Explain" }), message ? _jsx("span", { className: styles.sub, children: message }) : null] }));
+    return (_jsxs("div", { className: styles.actions, children: [_jsx("input", { className: styles.search, value: reason, placeholder: tx("common.reason"), onChange: (event) => setReason(event.target.value) }), _jsx("button", { type: "button", className: styles.btn, disabled: !reason.trim(), onClick: () => void submit(), children: tx("common.explain") }), message ? _jsx("span", { className: styles.sub, children: message }) : null] }));
 }
 function Fees() {
     const { student } = useFamily();
@@ -264,13 +278,13 @@ function Fees() {
         return _jsx(NoStudent, {});
     if (student.limited)
         return _jsx(Limited, { student: student });
-    return (_jsxs(_Fragment, { children: [_jsx(PageHead, { eyebrow: "FEES", title: "School fees", subtitle: "Balances are unpaid invoices." }), _jsx(ChildBar, {}), _jsxs(KpiGrid, { children: [_jsx(Kpi, { label: "Invoiced", value: formatMoney(student.fees.invoiced) }), _jsx(Kpi, { label: "Paid", value: formatMoney(student.fees.paid) }), _jsx(Kpi, { label: "Balance", value: formatMoney(student.fees.balance) })] }), _jsx(Card, { children: student.invoices.length ? (_jsx(Table, { head: ["Year", "Invoiced", "Paid", "Balance", "Status"], children: student.invoices.map((invoice) => (_jsxs("tr", { children: [_jsx("td", { children: invoice.academic_year }), _jsx("td", { children: formatMoney(invoice.total_amount) }), _jsx("td", { children: formatMoney(invoice.paid_amount) }), _jsx("td", { children: formatMoney(invoice.balance) }), _jsx("td", { children: _jsx(Pill, { tone: statusTone(invoice.status), children: invoice.status }) })] }, invoice.id))) })) : (_jsx(Empty, { children: "No invoices for this student." })) })] }));
+    return (_jsxs(_Fragment, { children: [_jsx(PageHead, { eyebrow: tx("common.fees"), title: tx("common.school-fees"), subtitle: tx("common.balances-are-unpaid-invoices") }), _jsx(ChildBar, {}), _jsxs(KpiGrid, { children: [_jsx(Kpi, { label: tx("common.invoiced"), value: formatMoney(student.fees.invoiced) }), _jsx(Kpi, { label: tx("common.paid"), value: formatMoney(student.fees.paid) }), _jsx(Kpi, { label: tx("common.balance"), value: formatMoney(student.fees.balance) })] }), _jsx(Card, { children: student.invoices.length ? (_jsx(Table, { head: [tx("common.year"), tx("common.invoiced"), tx("common.paid"), tx("common.balance"), tx("common.status")], children: student.invoices.map((invoice) => (_jsxs("tr", { children: [_jsx("td", { children: invoice.academic_year }), _jsx("td", { children: formatMoney(invoice.total_amount) }), _jsx("td", { children: formatMoney(invoice.paid_amount) }), _jsx("td", { children: formatMoney(invoice.balance) }), _jsx("td", { children: _jsx(Pill, { tone: statusTone(invoice.status), children: invoice.status }) })] }, invoice.id))) })) : (_jsx(Empty, { children: tx("common.no-invoices-for-this-student") })) })] }));
 }
 function methodLabel(method) {
     if (method === "MOMO")
-        return "MTN MoMo";
+        return tx("common.mtn-momo");
     if (method === "ORANGE")
-        return "Orange Money";
+        return tx("common.orange-money");
     return method;
 }
 function lockDetails(caught) {
@@ -312,8 +326,8 @@ function MomoPay({ students, reload }) {
                 if (!active || payment.status === "PENDING")
                     return;
                 setNotice(payment.status === "CONFIRMED"
-                    ? "Payment confirmed. The receipt is on this page."
-                    : `Payment ${payment.status.toLowerCase()}.`);
+                    ? tx("common.payment-confirmed-the-receipt-is-on-this-page")
+                    : `${tx("common.payment-prefix")} ${payment.status.toLowerCase()}.`);
                 setPendingId(null);
                 reload();
             }
@@ -329,13 +343,13 @@ function MomoPay({ students, reload }) {
     const paymentBody = () => {
         const value = Number(amount);
         if (!admission.trim())
-            return { error: "Enter the child's admission number." };
+            return { error: tx("common.enter-the-child-s-admission-number") };
         if (!child || !selected)
-            return { error: "That admission number is not linked to a child with an open invoice." };
+            return { error: tx("common.that-admission-number-is-not-linked-to-a-child-with-an-open-invoice") };
         if (!phone.trim() || phone.trim().length < 8)
-            return { error: "Enter the Mobile Money number that will approve the payment." };
+            return { error: tx("common.enter-the-mobile-money-number-that-will-approve-the-payment") };
         if (!Number.isFinite(value) || value <= 0 || value > selected.balance)
-            return { error: "Enter an amount up to the invoice balance." };
+            return { error: tx("common.enter-an-amount-up-to-the-invoice-balance") };
         return {
             body: {
                 invoice_id: selected.id,
@@ -360,11 +374,11 @@ function MomoPay({ students, reload }) {
             const result = await api.post("/fees/payments/momo/otp", prepared.body);
             setChallengeId(result.challenge_id);
             setCode("");
-            setNotice(`Code sent by ${result.channel} to ${result.destination}. The payment is sent only after you enter that code.`);
+            setNotice(tx("common.code-sent-by-0-to-1-the-payment-is-sent-only-aft").replace("{0}", String(result.channel)).replace("{1}", String(result.destination)));
         }
         catch (caught) {
             setLock(lockDetails(caught));
-            setError(caught instanceof Error ? caught.message : "The code could not be sent");
+            setError(caught instanceof Error ? caught.message : tx("common.the-code-could-not-be-sent"));
         }
         finally {
             setBusy(false);
@@ -375,11 +389,11 @@ function MomoPay({ students, reload }) {
         setError(null);
         setLock(null);
         if (prepared.error || !challengeId) {
-            setError(prepared.error || "Request a code first.");
+            setError(prepared.error || tx("common.request-a-code-first"));
             return;
         }
         if (!code.trim()) {
-            setError("Enter the code that was sent to you.");
+            setError(tx("common.enter-the-code-that-was-sent-to-you"));
             return;
         }
         setBusy(true);
@@ -396,31 +410,32 @@ function MomoPay({ students, reload }) {
             setPendingId(result.payment_id);
             setChallengeId(null);
             setCode("");
-            setNotice(result.message || "Approve the payment request on your phone.");
+            setNotice(result.message || tx("common.approve-payment-request-on-your-phone"));
             reload();
         }
         catch (caught) {
             setLock(lockDetails(caught));
-            setError(caught instanceof Error ? caught.message : "The code could not be confirmed");
+            setError(caught instanceof Error ? caught.message : tx("common.the-code-could-not-be-confirmed"));
         }
         finally {
             setBusy(false);
         }
     };
-    return (_jsxs(Card, { children: [_jsx(CardHead, { title: "Pay with Mobile Money", subtitle: "Enter the child's admission number so the payment is recorded on that student." }), _jsxs("div", { className: styles.filters, children: [_jsxs("label", { className: styles.field, children: [_jsx("span", { children: "Admission number" }), _jsx("input", { className: styles.search, value: admission, placeholder: "REG-00-00000", onChange: (event) => setAdmission(event.target.value) })] }), child ? (_jsx("p", { className: styles.sub, children: child.name })) : null, _jsxs("label", { className: styles.field, children: [_jsx("span", { children: "Invoice" }), _jsx("select", { className: styles.select, value: selected?.id ?? "", onChange: (event) => setInvoiceId(event.target.value), children: openInvoices.length ? openInvoices.map((invoice) => (_jsxs("option", { value: invoice.id, children: [invoice.academic_year, " \u00B7 ", formatMoney(invoice.balance), " due"] }, invoice.id))) : _jsx("option", { value: "", children: "No open invoice" }) })] }), _jsxs("label", { className: styles.field, children: [_jsx("span", { children: "Amount (XAF)" }), _jsx("input", { className: styles.search, inputMode: "numeric", value: amount, onChange: (event) => setAmount(event.target.value) })] }), _jsxs("label", { className: styles.field, children: [_jsx("span", { children: "Network" }), _jsxs("select", { className: styles.select, value: provider, onChange: (event) => setProvider(event.target.value), children: [_jsx("option", { value: "MTN", children: "MTN MoMo" }), _jsx("option", { value: "ORANGE", children: "Orange Money" })] })] }), _jsxs("label", { className: styles.field, children: [_jsx("span", { children: "Mobile Money number" }), _jsx("input", { className: styles.search, value: phone, placeholder: "6XXXXXXXX", onChange: (event) => setPhone(event.target.value) })] }), _jsx("button", { type: "button", className: styles.btnGhost, disabled: busy || Boolean(lock), onClick: () => void sendCode(), children: busy ? "Please wait\u2026" : "Send code" }), challengeId ? (_jsxs("label", { className: styles.field, children: [_jsx("span", { children: "Confirmation code" }), _jsx("input", { className: styles.search, value: code, inputMode: "numeric", onChange: (event) => setCode(event.target.value) })] })) : null, challengeId ? (_jsx("button", { type: "button", className: styles.btn, disabled: busy || Boolean(lock), onClick: () => void confirmCode(), children: "Confirm and pay" })) : null] }), error ? _jsx("p", { className: styles.note, children: error }) : null, lock ? (_jsxs("p", { className: styles.note, children: ["Contact platform administration on ", _jsx("a", { href: lock.support_whatsapp, children: "WhatsApp" }), " or by ", _jsx("a", { href: `mailto:${lock.support_email}`, children: "email" }), "."] })) : null, notice ? _jsx("p", { className: styles.note, children: notice }) : null] }));
+    return (_jsxs(Card, { children: [_jsx(CardHead, { title: tx("common.pay-with-mobile-money"), subtitle: tx("common.enter-child-admission-number-for-payment") }), _jsxs("div", { className: styles.filters, children: [_jsxs("label", { className: styles.field, children: [_jsx("span", { children: tx("common.admission-number") }), _jsx("input", { className: styles.search, value: admission, placeholder: "REG-00-00000", onChange: (event) => setAdmission(event.target.value) })] }), child ? (_jsx("p", { className: styles.sub, children: child.name })) : null, _jsxs("label", { className: styles.field, children: [_jsx("span", { children: tx("common.invoice") }), _jsx("select", { className: styles.select, value: selected?.id ?? "", onChange: (event) => setInvoiceId(event.target.value), children: openInvoices.length ? openInvoices.map((invoice) => (_jsxs("option", { value: invoice.id, children: [invoice.academic_year, " \u00B7 ", formatMoney(invoice.balance), " " + tx("common.due")] }, invoice.id))) : _jsx("option", { value: "", children: tx("common.no-open-invoice") }) })] }), _jsxs("label", { className: styles.field, children: [_jsx("span", { children: tx("common.amount-xaf") }), _jsx("input", { className: styles.search, inputMode: "numeric", value: amount, onChange: (event) => setAmount(event.target.value) })] }), _jsxs("label", { className: styles.field, children: [_jsx("span", { children: tx("common.network") }), _jsxs("select", { className: styles.select, value: provider, onChange: (event) => setProvider(event.target.value), children: [_jsx("option", { value: "MTN", children: tx("common.mtn-momo") }), _jsx("option", { value: "ORANGE", children: tx("common.orange-money") })] })] }), _jsxs("label", { className: styles.field, children: [_jsx("span", { children: tx("common.mobile-money-number") }), _jsx("input", { className: styles.search, value: phone, placeholder: "6XXXXXXXX", onChange: (event) => setPhone(event.target.value) })] }), _jsx("button", { type: "button", className: styles.btnGhost, disabled: busy || Boolean(lock), onClick: () => void sendCode(), children: busy ? tx("common.please-wait") : tx("common.send-code") }), challengeId ? (_jsxs("label", { className: styles.field, children: [_jsx("span", { children: tx("common.confirmation-code") }), _jsx("input", { className: styles.search, value: code, inputMode: "numeric", onChange: (event) => setCode(event.target.value) })] })) : null, challengeId ? (_jsx("button", { type: "button", className: styles.btn, disabled: busy || Boolean(lock), onClick: () => void confirmCode(), children: tx("common.confirm-and-pay") })) : null] }), error ? _jsx("p", { className: styles.note, children: error }) : null, lock ? (_jsxs("p", { className: styles.note, children: [tx("common.contact-platform-administration-on"), " ", _jsx("a", { href: lock.support_whatsapp, children: tx("common.whatsapp") }), " ", tx("common.or-by"), " ", _jsx("a", { href: `mailto:${lock.support_email}`, children: tx("common.email") }), "."] })) : null, notice ? _jsx("p", { className: styles.note, children: notice }) : null] }));
 }
 function Payments() {
     const { student, students, role, reload } = useFamily();
+    const downloadsAllowed = useDownloadsAllowed();
     if (!student)
         return _jsx(NoStudent, {});
     if (student.limited)
         return _jsx(Limited, { student: student });
-    return (_jsxs(_Fragment, { children: [_jsx(PageHead, { eyebrow: "PAYMENTS", title: "Payments", subtitle: "Pay an open invoice with Mobile Money, or review receipts already recorded." }), _jsx(ChildBar, {}), role === "PARENT" ? _jsx(MomoPay, { students: students, reload: reload }) : null, _jsx(Card, { children: student.payments.length ? (_jsx(Table, { head: ["Date", "Purpose", "Method", "Amount", "Receipt", "Status"], children: student.payments.map((payment) => (_jsxs("tr", { children: [_jsx("td", { children: formatDate(payment.created_at) }), _jsx("td", { children: payment.purpose }), _jsx("td", { children: methodLabel(payment.method) }), _jsx("td", { children: formatMoney(payment.amount) }), _jsx("td", { children: payment.receipt_number || "\u2014" }), _jsx("td", { children: _jsx(Pill, { tone: statusTone(payment.status), children: payment.status }) })] }, payment.id))) })) : (_jsx(Empty, { children: "No payments recorded." })) })] }));
+    return (_jsxs(_Fragment, { children: [_jsx(PageHead, { eyebrow: tx("common.payments"), title: tx("common.payments"), subtitle: tx("common.payments-subtitle") }), _jsx(ChildBar, {}), role === "PARENT" ? _jsx(MomoPay, { students: students, reload: reload }) : null, _jsx(Card, { children: student.payments.length ? (_jsx(Table, { head: [tx("common.date"), tx("common.purpose"), tx("common.method"), tx("common.amount"), tx("common.receipt"), tx("common.status")], children: student.payments.map((payment) => (_jsxs("tr", { children: [_jsx("td", { children: formatDate(payment.created_at) }), _jsx("td", { children: payment.purpose }), _jsx("td", { children: methodLabel(payment.method) }), _jsx("td", { children: formatMoney(payment.amount) }), _jsx("td", { children: payment.receipt_number || "\u2014" }), _jsx("td", { children: _jsx(Pill, { tone: statusTone(payment.status), children: payment.status }) })] }, payment.id))) })) : (_jsx(Empty, { children: tx("common.no-payments-recorded") })) })] }));
 }
 function CopyNumber({ label, value }) {
     const [copied, setCopied] = useState(false);
     if (!value) {
-        return (_jsx("p", { className: styles.sub, children: `${label} is not on file yet.` }));
+        return (_jsx("p", { className: styles.sub, children: [label, " ", tx("common.is-not-on-file-yet")] }));
     }
     function copyWithSelection() {
         const area = document.createElement("textarea");
@@ -455,23 +470,23 @@ function CopyNumber({ label, value }) {
             _jsx("div", { className: styles.statLabel, children: label }),
             _jsx("div", { className: styles.scope, children: value }),
         ] }),
-        _jsx("button", { type: "button", className: styles.btnGhost, onClick: () => void copy(), children: copied ? "Copied" : "Copy" }),
+        _jsx("button", { type: "button", className: styles.btnGhost, onClick: () => void copy(), children: copied ? tx("common.copied") : tx("common.copy") }),
     ] }));
 }
 function Children() {
     const { students, setSelectedId, student } = useFamily();
     const university = isUniversityInstitution(useAuthStore((state) => state.user?.institutionTypeCode));
-    const numberLabel = university ? "Matriculation number" : "Admission number";
+    const numberLabel = university ? tx("common.matriculation-number") : tx("common.admission-number");
     if (!students.length)
         return _jsx(NoStudent, {});
     return (_jsxs(_Fragment, { children: [
-        _jsx(PageHead, { eyebrow: "CHILDREN", title: "My children", subtitle: `Copy a child's ${numberLabel.toLowerCase()}, then use it when you pay.` }),
+        _jsx(PageHead, { eyebrow: tx("common.children"), title: tx("common.my-children"), subtitle: tx("common.copy-a-child-s-0-then-use-it-when-you-pay").replace("{0}", numberLabel.toLowerCase()) }),
         _jsx("div", { className: styles.gridEven, children: students.map((item) => (_jsxs(Card, { children: [
-            _jsx(CardHead, { title: item.name, subtitle: `${item.relationship} · ${item.verified ? "Verified" : "Not confirmed"}` }),
+            _jsx(CardHead, { title: item.name, subtitle: `${item.relationship} · ${item.verified ? tx("common.verified") : tx("common.not-confirmed")}` }),
             _jsx("p", { className: styles.sub, children: classLine(item) }),
             _jsx(CopyNumber, { label: numberLabel, value: item.registration_number }),
-            _jsxs("p", { className: styles.sub, children: ["Attendance ", formatPercent(item.attendance.rate, 1), " · Balance ", formatMoney(item.fees.balance)] }),
-            _jsx("button", { type: "button", className: item.id === student?.id ? styles.btn : styles.btnGhost, onClick: () => setSelectedId(item.id), children: "View records" }),
+            _jsxs("p", { className: styles.sub, children: [tx("common.attendance") + " ", formatPercent(item.attendance.rate, 1), " · " + tx("common.balance") + " ", formatMoney(item.fees.balance)] }),
+            _jsx("button", { type: "button", className: item.id === student?.id ? styles.btn : styles.btnGhost, onClick: () => setSelectedId(item.id), children: tx("common.view-records") }),
         ] }, item.id))) }),
     ] }));
 }
@@ -483,7 +498,7 @@ export function FamilySection({ section }) {
     const features = useAuthStore((state) => state.authorization?.features);
     const allowed = portalLinks(role).some((link) => link.section === section && (!features || features.includes(link.feature)));
     if (!allowed) {
-        return (_jsxs("div", { className: `${styles.card} ${styles.restricted}`, children: [_jsx("h1", { className: styles.title, children: "Outside your role" }), _jsx("p", { className: styles.sub, children: "This module is not included in your portal." })] }));
+        return (_jsxs("div", { className: `${styles.card} ${styles.restricted}`, children: [_jsx("h1", { className: styles.title, children: tx("common.outside-your-role") }), _jsx("p", { className: styles.sub, children: tx("common.this-module-is-not-included-in-your-portal") })] }));
     }
     if (section === "profile" || section === "children")
         return role === "PARENT" && section === "children" ? _jsx(Children, {}) : _jsx(Profile, {});

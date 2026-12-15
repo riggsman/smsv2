@@ -6,6 +6,7 @@ from fastapi import HTTPException
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.modules.branding.storage import logo_for_school
 from app.db.models.academic_structure import Class, Stream
 from app.db.models.enrollment import Enrollment
 from app.db.models.identity import School, Student, Teacher, User
@@ -14,7 +15,6 @@ from app.modules.access.academic_year import read_school_academic_year, read_sch
 from app.modules.class_list.workbook import (
     build_class_list,
     gender_label,
-    logo_bytes,
     student_full_name,
 )
 
@@ -93,7 +93,7 @@ async def generate_class_list(
 
     content = build_class_list(
         school_name=school.name or "",
-        logo=logo_bytes(school.logo),
+        logo=await logo_for_school(db, school),
         class_name=school_class.name or "",
         stream_name=stream.name or "",
         academic_year=year,

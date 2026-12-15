@@ -24,6 +24,7 @@ export const navItems = [
     { key: "subscription", label: "Subscription", href: "/subscription", icon: CreditCard, feature: "administration", group: "INSTITUTION SERVICES" },
     { key: "promotion", label: "Promotion", href: "/promotion", icon: TrendingUp, feature: "academic_management", group: "INSTITUTION SERVICES" },
     { key: "transcripts", label: "Transcripts", href: "/transcripts", icon: FileText, feature: "transcripts", group: "INSTITUTION SERVICES" },
+    { key: "documents", label: "Documents", href: "/documents", icon: FileText, feature: "students", group: "INSTITUTION SERVICES" },
     { key: "student-performance", label: "My Performance", href: "/student/performance", icon: FileText, feature: "transcripts", group: "PERSONAL" },
     { key: "reports", label: "Reports", href: "/reports", icon: FileText, feature: "reporting", group: "ADMINISTRATION" },
     { key: "audit", label: "Audit", href: "/audit", icon: ShieldAlert, feature: "administration", group: "ADMINISTRATION" },

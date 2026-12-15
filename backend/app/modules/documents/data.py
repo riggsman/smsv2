@@ -1,0 +1,365 @@
+"""Read the facts a document needs. Read-only: loaders never write."""
+
+from __future__ import annotations
+
+from datetime import date, datetime, time, timezone
+from typing import Optional
+
+from fastapi import HTTPException
+from sqlalchemy import func, select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.db.models.academic_structure import Class, Stream
+from app.db.models.academics import RemarkRule, ReportCard
+from app.db.models.admission import StudentProfile
+from app.db.models.attendance import StudentAttendance
+from app.db.models.enrollment import Enrollment
+from app.db.models.fees import Invoice, Payment, Receipt
+from app.db.models.identity import School, Student, User
+from app.modules.academic_calendar.service import get_institution_type_code
+from app.modules.branding.storage import logo_for_school
+from app.modules.documents.common import Branding, lang_of
+from app.modules.performance.service import _period, mode_for
+
+PRINCIPAL_ROLES = ("PRINCIPAL", "SCHOOL_ADMIN", "INSTITUTION_ADMIN")
+
+
+async def load_branding(db: AsyncSession, school_id: int, language: Optional[str] = None) -> Branding:
+    school = await db.get(School, school_id)
+    if school is None:
+        raise HTTPException(status_code=404, detail="School not found")
+    principal = None
+    for role in PRINCIPAL_ROLES:
+        principal = await db.scalar(
+            select(User)
+            .where(User.school_id == school_id, User.role == role, User.status == "ACTIVE")
+            .order_by(User.id)
+            .limit(1)
+        )
+        if principal is not None:
+            break
+    lang = lang_of(language or school.language or school.section)
+    return Branding(
+        name=school.name,
+        code=school.code,
+        motto=school.motto,
+        address=school.address,
+        city=school.city,
+        phone=school.phone,
+        email=school.email,
+        logo=await logo_for_school(db, school),
+        language=lang,
+        institution_type=await get_institution_type_code(db, school_id),
+        principal_name=principal.name if principal else None,
+        principal_title=("Principal" if lang == "EN" else "Le Principal")
+        if principal is None or principal.role == "PRINCIPAL"
+        else ("School Administrator" if lang == "EN" else "L'Administrateur"),
+    )
+
+
+async def load_student(db: AsyncSession, school_id: int, student_id: int) -> Student:
+    student = await db.get(Student, student_id)
+    if student is None or student.school_id != school_id:
+        raise HTTPException(status_code=404, detail="Student not found")
+    return student
+
+
+async def _enrollment(
+    db: AsyncSession, school_id: int, student_id: int, academic_year: Optional[str] = None
+) -> Optional[Enrollment]:
+    stmt = select(Enrollment).where(Enrollment.school_id == school_id, Enrollment.student_id == student_id)
+    if academic_year:
+        stmt = stmt.where(Enrollment.academic_year == academic_year)
+    # Prefer an active placement, then the most recent year.
+    stmt = stmt.order_by((Enrollment.status == "ACTIVE").desc(), Enrollment.academic_year.desc(), Enrollment.id.desc())
+    return await db.scalar(stmt.limit(1))
+
+
+async def student_facts(
+    db: AsyncSession, school_id: int, student: Student, academic_year: Optional[str] = None
+) -> dict:
+    """Identity and placement used on every student document."""
+    profile = await db.scalar(
+        select(StudentProfile).where(StudentProfile.school_id == school_id, StudentProfile.student_id == student.id)
+    )
+    enrollment = await _enrollment(db, school_id, student.id, academic_year)
+    klass = await db.get(Class, enrollment.class_id) if enrollment else None
+    stream = await db.get(Stream, enrollment.stream_id) if enrollment else None
+    return {
+        "id": student.id,
+        "name": student.name,
+        "dob": student.dob.date() if isinstance(student.dob, datetime) else student.dob,
+        "gender": student.gender,
+        "status": student.status,
+        "registration_number": profile.registration_number if profile else None,
+        "birth_place": profile.birth_place if profile else None,
+        "address": profile.address if profile else None,
+        "guardian_name": profile.guardian_name if profile else None,
+        "guardian_phone": profile.guardian_phone if profile else None,
+        "previous_school": profile.previous_school if profile else None,
+        "application_status": profile.application_status if profile else None,
+        "admitted_on": (profile.submitted_at or profile.created_at).date() if profile else None,
+        "academic_year": enrollment.academic_year if enrollment else academic_year,
+        "class_id": klass.id if klass else None,
+        "class_name": klass.name if klass else None,
+        "level": klass.level if klass else None,
+        "cycle": (enrollment.cycle if enrollment else None) or (klass.cycle if klass else None),
+        "stream_name": stream.name if stream else None,
+        "series": enrollment.series if enrollment else None,
+        "track": enrollment.track if enrollment else None,
+    }
+
+
+def document_level(branding: Branding, facts: dict) -> str:
+    """PRIMARY, SECONDARY or UNIVERSITY: picks the wording and layout."""
+    if mode_for(branding.institution_type) == "UNIVERSITY":
+        return "UNIVERSITY"
+    level = (facts.get("level") or "").upper()
+    if "UNIV" in level or "HIGHER" in level:
+        return "UNIVERSITY"
+    if "PRIM" in level or "NURSERY" in level or "MATERN" in level:
+        return "PRIMARY"
+    return "SECONDARY"
+
+
+async def active_rules(db: AsyncSession, school_id: int) -> list[RemarkRule]:
+    return list(
+        (
+            await db.scalars(select(RemarkRule).where(RemarkRule.school_id == school_id, RemarkRule.active.is_(True)))
+        ).all()
+    )
+
+
+async def attendance_counts(
+    db: AsyncSession,
+    school_id: int,
+    student_id: int,
+    academic_year: str,
+    start: Optional[date],
+    end: Optional[date],
+) -> dict:
+    stmt = (
+        select(StudentAttendance.status, func.count())
+        .where(
+            StudentAttendance.school_id == school_id,
+            StudentAttendance.student_id == student_id,
+            StudentAttendance.academic_year == academic_year,
+        )
+        .group_by(StudentAttendance.status)
+    )
+    if start:
+        stmt = stmt.where(StudentAttendance.date >= datetime.combine(start, time.min, tzinfo=timezone.utc))
+    if end:
+        stmt = stmt.where(StudentAttendance.date <= datetime.combine(end, time.max, tzinfo=timezone.utc))
+    counts = {status: count for status, count in (await db.execute(stmt)).all()}
+    total = sum(counts.values())
+    return {
+        "present": counts.get("PRESENT", 0),
+        "absent": counts.get("ABSENT", 0),
+        "late": counts.get("LATE", 0),
+        "excused": counts.get("EXCUSED", 0),
+        "total": total,
+    }
+
+
+async def report_card_data(
+    db: AsyncSession,
+    school_id: int,
+    student: Student,
+    academic_year: str,
+    term: int,
+    branding: Branding,
+    card: Optional[ReportCard] = None,
+) -> dict:
+    if card is None:
+        card = await db.scalar(
+            select(ReportCard).where(
+                ReportCard.school_id == school_id,
+                ReportCard.student_id == student.id,
+                ReportCard.academic_year == academic_year,
+                ReportCard.term == term,
+            )
+        )
+    facts = await student_facts(db, school_id, student, academic_year)
+    rules = await active_rules(db, school_id)
+    period = await _period(db, school_id, student, branding.institution_type, academic_year, term, rules)
+
+    level = facts.get("level")
+    scale = [r for r in rules if r.system == "/20" and (level is None or r.level == level)]
+    remark_lang = "en" if branding.language == "EN" else "fr"
+
+    def remark(value: Optional[float]) -> Optional[str]:
+        if value is None:
+            return None
+        for rule in scale:
+            if rule.min_mark <= value <= rule.max_mark:
+                return getattr(rule, f"mention_{remark_lang}", None) or getattr(rule, f"remark_{remark_lang}", None)
+        return None
+
+    subjects = []
+    for course in period["courses"]:
+        average = course["average_20"]
+        coefficient = course.get("coefficient", 1.0)
+        subjects.append(
+            {
+                "name": course["name"],
+                "code": course["code"],
+                "coefficient": coefficient,
+                "credits": course["credits"],
+                "components": course["components"],
+                "average": average,
+                "weighted": round(average * coefficient, 2) if average is not None else None,
+                "grade": course["grade"],
+                "grade_point": course["grade_point"],
+                "remark": remark(average),
+            }
+        )
+
+    start = card.period_start_date if card else None
+    end = card.period_end_date if card else None
+    average = card.average if card and card.average is not None else period["average_20"]
+    return {
+        "student": facts,
+        "academic_year": academic_year,
+        "term": term,
+        "period_type": card.period_type if card else period["period_type"],
+        "period_start": start,
+        "period_end": end,
+        "subjects": subjects,
+        "coefficient_total": round(sum(s["coefficient"] for s in subjects if s["average"] is not None), 2),
+        "weighted_total": round(sum(s["weighted"] for s in subjects if s["weighted"] is not None), 2),
+        "average": average,
+        "average_remark": (card.mention if card and card.mention else None) or remark(average),
+        "rank": card.rank if card else None,
+        "total_students": card.total_students if card else None,
+        "overall_remark": card.overall_remark if card else None,
+        "status": card.status if card else None,
+        "report_card_id": card.id if card else None,
+        "gpa": period["gpa"],
+        "credits_registered": period["credits_registered"],
+        "credits_earned": period["credits_earned"],
+        "attendance": await attendance_counts(db, school_id, student.id, academic_year, start, end),
+        "grading_keys": [
+            {
+                "range": f"{r.min_mark:g} – {r.max_mark:g}",
+                "grade": r.grade,
+                "remark": getattr(r, f"mention_{remark_lang}", None) or getattr(r, f"remark_{remark_lang}", None),
+            }
+            for r in sorted(scale, key=lambda r: -r.max_mark)
+        ],
+    }
+
+
+async def transcript_data(db: AsyncSession, school_id: int, student: Student, branding: Branding) -> dict:
+    """Every year and period on record, with per-subject averages, credits and coefficients."""
+    from app.modules.transcripts.service import build_transcript
+
+    built = await build_transcript(db, school_id, student.id)
+    facts = await student_facts(db, school_id, student)
+    university = document_level(branding, facts) == "UNIVERSITY"
+    rules = await active_rules(db, school_id) if university else []
+
+    from app.db.models.academic_structure import Subject
+
+    subject_rows = (await db.scalars(select(Subject).where(Subject.school_id == school_id))).all()
+    catalogue = {s.id: s for s in subject_rows}
+    for year in built["years"]:
+        for period in year["periods"]:
+            for subject in period["subjects"]:
+                row = catalogue.get(subject["subject_id"])
+                subject["subject_code"] = row.code if row else None
+                subject["credits"] = row.credits if row else 0
+                subject["coefficient"] = float(row.coefficient or 1) if row else 1.0
+
+    years = []
+    for year in sorted(built["years"], key=lambda y: y["academic_year"]):
+        periods = []
+        for period in year["periods"]:
+            entry = {
+                "term": period["term"],
+                "period_type": period["period_type"],
+                "average": period["average"],
+                "subjects": period["subjects"],
+                "gpa": None,
+            }
+            if university:
+                computed = await _period(
+                    db, school_id, student, branding.institution_type, year["academic_year"], period["term"], rules
+                )
+                points = {c["subject_id"]: c for c in computed["courses"]}
+                for subject in entry["subjects"]:
+                    course = points.get(subject["subject_id"]) or {}
+                    subject["grade"] = course.get("grade")
+                    subject["grade_point"] = course.get("grade_point")
+                entry["gpa"] = computed["gpa"]
+                entry["credits_registered"] = computed["credits_registered"]
+                entry["credits_earned"] = computed["credits_earned"]
+            periods.append(entry)
+        years.append({"academic_year": year["academic_year"], "average": year["average"], "periods": periods})
+    return {"student": facts, "years": years, "university": university}
+
+
+async def invoice_data(db: AsyncSession, school_id: int, invoice_id: int) -> tuple[Invoice, dict]:
+    invoice = await db.get(Invoice, invoice_id)
+    if invoice is None or invoice.school_id != school_id:
+        raise HTTPException(status_code=404, detail="Invoice not found")
+    student = await db.get(Student, invoice.student_id) if invoice.student_id else None
+    payments = (
+        await db.scalars(
+            select(Payment)
+            .where(Payment.school_id == school_id, Payment.invoice_id == invoice.id)
+            .order_by(Payment.created_at)
+        )
+    ).all()
+    facts = await student_facts(db, school_id, student, invoice.academic_year) if student else None
+    return invoice, {
+        "number": f"INV-{invoice.academic_year[:4]}-{invoice.id:06d}",
+        "student": facts,
+        "academic_year": invoice.academic_year,
+        "issued_on": invoice.created_at.date() if invoice.created_at else date.today(),
+        "period_start": invoice.period_start,
+        "period_end": invoice.period_end,
+        "total": invoice.total_amount,
+        "paid": invoice.paid_amount or 0,
+        "balance": invoice.balance if invoice.balance is not None else invoice.total_amount - (invoice.paid_amount or 0),
+        "status": invoice.status,
+        "payments": [
+            {
+                "date": p.received_at or (p.confirmed_at or p.created_at).date(),
+                "method": p.method,
+                "purpose": p.purpose,
+                "reference": p.receipt_number or p.provider_reference,
+                "amount": p.amount,
+                "status": p.status,
+            }
+            for p in payments
+        ],
+    }
+
+
+async def receipt_data(db: AsyncSession, school_id: int, receipt_id: int) -> tuple[Receipt, dict]:
+    receipt = await db.get(Receipt, receipt_id)
+    if receipt is None or receipt.school_id != school_id:
+        raise HTTPException(status_code=404, detail="Receipt not found")
+    payment = await db.get(Payment, receipt.payment_id)
+    if payment is None or payment.school_id != school_id:
+        raise HTTPException(status_code=404, detail="Receipt not found")
+    invoice = await db.get(Invoice, payment.invoice_id)
+    student = await db.get(Student, payment.student_id) if payment.student_id else None
+    facts = await student_facts(db, school_id, student, invoice.academic_year if invoice else None) if student else None
+    return receipt, {
+        "number": receipt.receipt_number or payment.receipt_number or f"REC-{payment.id:06d}",
+        "status": receipt.status or payment.status,
+        "student": facts,
+        "academic_year": invoice.academic_year if invoice else None,
+        "paid_on": payment.received_at or (payment.confirmed_at or payment.created_at).date(),
+        "amount": receipt.amount if receipt.amount is not None else payment.amount,
+        "method": receipt.method or payment.method,
+        "purpose": payment.purpose,
+        "reference": payment.provider_reference or payment.momo_transaction_id,
+        "notes": payment.notes,
+        "invoice_total": invoice.total_amount if invoice else None,
+        "invoice_paid": invoice.paid_amount if invoice else None,
+        "invoice_balance": invoice.balance if invoice else None,
+        "invoice_id": invoice.id if invoice else None,
+    }

@@ -9,6 +9,8 @@ import ProprietorLayout from "@/app/(app)/proprietor/layout.jsx";
 const HomePage = lazy(() => import("@/app/page.jsx"));
 const LoginPage = lazy(() => import("@/app/(auth)/login/page.jsx"));
 const RegisterPage = lazy(() => import("@/app/(auth)/register/page.jsx"));
+const VerifyDocumentPage = lazy(() => import("@/app/verify/page.jsx"));
+const DocumentsPage = lazy(() => import("@/app/(app)/documents/page.jsx"));
 const DashboardPage = lazy(() => import("@/app/(app)/dashboard/page.jsx"));
 const AcademicPage = lazy(() => import("@/app/(app)/academic/page.jsx"));
 const AcademicsPage = lazy(() => import("@/app/(app)/academics/page.jsx"));
@@ -106,6 +108,8 @@ export default function AppRoutes() {
       <Route path="/" element={<HomePage />} />
       <Route path="/login" element={<LoginPage />} />
       <Route path="/register" element={<RegisterPage />} />
+      {/* Public: opened by the QR code on generated documents. */}
+      <Route path="/:tenantCode/verify/:token" element={<VerifyDocumentPage />} />
       <Route element={<RequireAuth />}>
         <Route element={<Frame layout={AppLayout} />}>
           <Route path="/dashboard" element={<DashboardPage />} />
@@ -156,6 +160,7 @@ export default function AppRoutes() {
           <Route path="/timetable/personal" element={<TimetablePage />} />
           <Route path="/timetable/schedule" element={<TimetableSchedulePage />} />
           <Route path="/transcripts" element={<TranscriptsPage />} />
+          <Route path="/documents" element={<DocumentsPage />} />
           <Route path="/university/enrollments" element={<EnrollmentsPage />} />
           <Route element={<Frame layout={PortalLayout} />}>
             <Route path="/portal" element={<PortalHomePage />} />

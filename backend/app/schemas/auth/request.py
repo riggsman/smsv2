@@ -20,6 +20,11 @@ class RegisterRequest(BaseModel):
     invitation_token: Optional[str] = Field(
         default=None, description="Token from a platform-issued school invitation"
     )
+    logo: Optional[str] = Field(
+        default=None,
+        max_length=1_400_000,
+        description="Optional school logo as a data URI (PNG, JPEG or WebP, 1 MB max)",
+    )
 
 class LoginRequest(BaseModel):
     identifier: str = Field(..., description="Phone number or email address")

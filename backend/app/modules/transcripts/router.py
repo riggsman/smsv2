@@ -15,7 +15,7 @@ from app.core.security import get_current_user
 from app.core.tenant import get_tenant_context
 from app.db.models.identity import Parent, ParentLink, Student
 from app.modules.subscriptions.guards import require_downloads_allowed
-from app.modules.transcripts.pdf import render_result_slip_pdf, render_transcript_pdf
+from app.modules.transcripts.pdf import render_result_slip_pdf
 from app.modules.transcripts.service import build_result_slip, build_transcript
 from app.schemas.transcripts import ResultSlipResponse, TranscriptResponse
 
@@ -79,14 +79,12 @@ async def get_transcript_pdf(
     tenant: dict = Depends(get_tenant_context),
     _download_access: dict = Depends(require_downloads_allowed),
 ):
-    """Transcript as PDF."""
+    """Transcript as PDF, rendered by the documents module."""
+    from app.modules.documents.router import transcript as transcript_document
+
     await _authorize_student_scope(db, tenant["school_id"], current_user, student_id)
-    transcript = await build_transcript(db, tenant["school_id"], student_id)
-    pdf = render_transcript_pdf(transcript)
-    return Response(
-        content=pdf,
-        media_type="application/pdf",
-        headers={"Content-Disposition": f'inline; filename="transcript-{student_id}.pdf"'},
+    return await transcript_document(
+        student_id, inline=True, db=db, current_user=current_user, tenant=tenant
     )
 
 

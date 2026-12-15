@@ -27,6 +27,7 @@ def _cleanup(school_id: int, plan_code: str | None = None) -> None:
             "DELETE FROM subscription_reminder_logs WHERE school_id = :s",
             "DELETE FROM notification_templates WHERE school_id = :s",
             "DELETE FROM notification_settings WHERE school_id = :s",
+            "DELETE FROM download_events WHERE school_id = :s",
             "DELETE FROM receipts WHERE school_id = :s",
             "DELETE FROM payments WHERE school_id = :s",
             "DELETE FROM invoices WHERE school_id = :s",

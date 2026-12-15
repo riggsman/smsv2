@@ -15,9 +15,11 @@ const DEFINITIONS = {
             { section: "reports", label: "School Reports", group: "OVERSIGHT & ADMINISTRATION", feature: "reporting" },
             { section: "operations", label: "School Operations", group: "OVERSIGHT & ADMINISTRATION", feature: "academic_management" },
             { section: "timetable", label: "School Timetable", group: "OVERSIGHT & ADMINISTRATION", feature: "timetable" },
+            { section: "documents", label: "Documents", href: "/documents", group: "OVERSIGHT & ADMINISTRATION", feature: "students" },
         ],
         extras: [
             { prefix: "/admission", feature: "students" },
+            { prefix: "/documents", feature: "students" },
             { prefix: "/principal/approvals", feature: "academic_management" },
             { prefix: "/academics/term-locks", feature: "academic_management" },
             { prefix: "/attendance", feature: "attendance" },
@@ -37,10 +39,12 @@ const DEFINITIONS = {
             { section: "attendance", label: "Attendance & Discipline", group: "SCHOOL COORDINATION", feature: "attendance" },
             { section: "timetable", label: "Timetable & Classes", group: "SCHOOL COORDINATION", feature: "timetable" },
             { section: "reports", label: "Operational Reports", group: "SCHOOL COORDINATION", feature: "reporting" },
+            { section: "documents", label: "Documents", href: "/documents", group: "SCHOOL COORDINATION", feature: "students" },
         ],
         extras: [
             { prefix: "/attendance", feature: "attendance" },
             { prefix: "/timetable/schedule", feature: "timetable" },
+            { prefix: "/documents", feature: "students" },
         ],
     },
     BURSAR: {
@@ -72,11 +76,13 @@ const DEFINITIONS = {
             { section: "attendance", label: "Class Attendance", group: "TEACHING & ASSESSMENT", feature: "attendance" },
             { section: "marks", label: "Assessments & Results", group: "TEACHING & ASSESSMENT", feature: "academic_management" },
             { section: "notes", label: "Class notes", group: "TEACHING & ASSESSMENT", feature: "teacher_notes" },
+            { section: "documents", label: "Report cards & transcripts", href: "/documents", group: "TEACHING & ASSESSMENT", feature: "transcripts" },
         ],
         extras: [
             { prefix: "/teacher/marks", feature: "academic_management" },
             { prefix: "/attendance", feature: "attendance" },
             { prefix: "/timetable/personal", feature: "timetable" },
+            { prefix: "/documents", feature: "transcripts" },
         ],
     },
     STUDENT: {

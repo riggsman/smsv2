@@ -17,15 +17,16 @@ This script creates it, idempotently, with the fixed IDs those scripts use:
     GCE-O subjects 0510/0530/0545/0555/0560/0565/0570/0585
     GCE-A subjects 0715/0765/0780
 
-The demo credentials match README.md:
+The demo credentials match README.md. Every role has its own plus-address
+on the shared test inbox, so real emails reach one mailbox:
 
-    owner@edusphere.local / Owner#2026
-    principal@edusphere.local / Principal#2026
-    vice@edusphere.local / Vice#2026
-    bursar@edusphere.local / Bursar#2026
-    teacher@edusphere.local / Teacher#2026
-    student@edusphere.local / Student#2026
-    parent@edusphere.local / Parent#2026
+    eyamberigobert2017+proprietor@gmail.com / Owner#2026
+    eyamberigobert2017+principal@gmail.com / Principal#2026
+    eyamberigobert2017+vice_principal@gmail.com / Vice#2026
+    eyamberigobert2017+bursar@gmail.com / Bursar#2026
+    eyamberigobert2017+teacher@gmail.com / Teacher#2026
+    eyamberigobert2017+student@gmail.com / Student#2026
+    eyamberigobert2017+parent@gmail.com / Parent#2026
 
 Run inside the api container from /app:
 
@@ -89,7 +90,7 @@ USERS = (
         "PRINCIPAL",
         "Principal Test School",
         "SEED_TEST_SCHOOL_PRINCIPAL_EMAIL",
-        "principal@edusphere.local",
+        "eyamberigobert2017+principal@gmail.com",
         "Principal#2026",
     ),
     (
@@ -97,7 +98,7 @@ USERS = (
         "TEACHER",
         "Teacher Test School",
         "SEED_TEST_SCHOOL_TEACHER_EMAIL",
-        "teacher@edusphere.local",
+        "eyamberigobert2017+teacher@gmail.com",
         "Teacher#2026",
     ),
     (
@@ -105,7 +106,7 @@ USERS = (
         "BURSAR",
         "Bursar Test School",
         "SEED_TEST_SCHOOL_BURSAR_EMAIL",
-        "bursar@edusphere.local",
+        "eyamberigobert2017+bursar@gmail.com",
         "Bursar#2026",
     ),
     (
@@ -113,7 +114,7 @@ USERS = (
         "STUDENT",
         "ASHU RICHARD",
         "SEED_TEST_SCHOOL_STUDENT1_EMAIL",
-        "student@edusphere.local",
+        "eyamberigobert2017+student@gmail.com",
         "Student#2026",
     ),
     (
@@ -121,7 +122,7 @@ USERS = (
         "STUDENT",
         "Ndi Paul",
         "SEED_TEST_SCHOOL_STUDENT2_EMAIL",
-        "student1016@testschool.com",
+        "eyamberigobert2017+student2@gmail.com",
         DEFAULT_PASSWORD,
     ),
     (
@@ -129,7 +130,7 @@ USERS = (
         "PROPRIETOR",
         "Owner EduSphere",
         "SEED_TEST_SCHOOL_OWNER_EMAIL",
-        "owner@edusphere.local",
+        "eyamberigobert2017+proprietor@gmail.com",
         "Owner#2026",
     ),
     (
@@ -137,7 +138,7 @@ USERS = (
         "VICE_PRINCIPAL",
         "Vice Principal Test School",
         "SEED_TEST_SCHOOL_VICE_EMAIL",
-        "vice@edusphere.local",
+        "eyamberigobert2017+vice_principal@gmail.com",
         "Vice#2026",
     ),
     (
@@ -145,7 +146,7 @@ USERS = (
         "PARENT",
         "Parent Test School",
         "SEED_TEST_SCHOOL_PARENT_EMAIL",
-        "parent@edusphere.local",
+        "eyamberigobert2017+parent@gmail.com",
         "Parent#2026",
     ),
 )
@@ -485,11 +486,7 @@ async def main() -> None:
         await session.commit()
 
     print(f"Test School {SCHOOL_ID} base data ready.")
-    print(
-        "  demo logins: owner@edusphere.local, principal@edusphere.local, "
-        "vice@edusphere.local, bursar@edusphere.local, teacher@edusphere.local, "
-        "student@edusphere.local, parent@edusphere.local"
-    )
+    print("  demo logins: " + ", ".join(email for _, _, _, _, email, _ in USERS))
     await engine.dispose()
 
 

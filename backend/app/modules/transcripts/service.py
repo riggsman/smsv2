@@ -1,8 +1,8 @@
 """Transcript and result slip computation from grades and the academic calendar.
 
 Marks are normalised to a /20 scale before averaging, so assessments with
-different maximum marks contribute equally. Averages are unweighted because
-the data model has no subject coefficients.
+different maximum marks contribute equally. Overall averages weight each
+subject by its coefficient (1 when unset).
 """
 
 from collections import defaultdict
@@ -77,14 +77,24 @@ async def _load_grades(
     return result.all()
 
 
+def _coefficient(subject) -> float:
+    value = getattr(subject, "coefficient", None)
+    return float(value) if value is not None and float(value) > 0 else 1.0
+
+
 def _overall_average(rows) -> Optional[float]:
-    """Mean of unrounded subject means, rounded once (avoids double rounding)."""
+    """Coefficient-weighted mean of unrounded subject means, rounded once."""
     by_subject: dict[int, list[float]] = defaultdict(list)
+    weights: dict[int, float] = {}
     for grade, _assessment, subject in rows:
         if grade.max_mark and grade.max_mark > 0:
             by_subject[subject.id].append(grade.mark / grade.max_mark * SCALE)
-    subject_means = [sum(values) / len(values) for values in by_subject.values() if values]
-    return _mean(subject_means) if subject_means else None
+            weights[subject.id] = _coefficient(subject)
+    total_weight = sum(weights[sid] for sid, values in by_subject.items() if values)
+    if not total_weight:
+        return None
+    weighted = sum(sum(values) / len(values) * weights[sid] for sid, values in by_subject.items() if values)
+    return round(weighted / total_weight, 2)
 
 
 def _subject_rows(rows) -> list[dict]:

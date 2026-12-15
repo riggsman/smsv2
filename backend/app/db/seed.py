@@ -5,9 +5,9 @@ Run inside the api container from /app (the Dockerfile WORKDIR):
     python -m app.db.seed reference
     python -m app.db.seed platform-admin --email admin@example.com --password '...'
     python -m app.db.seed school --school-name "My School" \
-        --admin-email admin@school.com --admin-password '...'
+        --admin-email eyamberigobert2017+school_admin@gmail.com --admin-password '...'
     python -m app.db.seed all --school-name "My School" \
-        --admin-email admin@school.com --admin-password '...'
+        --admin-email eyamberigobert2017+school_admin@gmail.com --admin-password '...'
     python -m app.db.seed demo
     python -m app.db.seed codes
     python -m app.db.seed status

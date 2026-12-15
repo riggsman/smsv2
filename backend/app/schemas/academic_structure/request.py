@@ -74,6 +74,7 @@ class SubjectCreateRequest(BaseModel):
     code: Optional[str] = None
     cycle: Optional[str] = None
     credits: int = Field(default=1, ge=0, le=12, description="Credit weight for university GPA")
+    coefficient: float = Field(default=1, gt=0, le=20, description="Weight of the subject in a school average")
     department: Optional[str] = None
     level: Optional[str] = None
     semester: Optional[str] = None
@@ -85,6 +86,7 @@ class SubjectUpdateRequest(BaseModel):
     code: Optional[str] = None
     cycle: Optional[str] = None
     credits: Optional[int] = Field(default=None, ge=0, le=12)
+    coefficient: Optional[float] = Field(default=None, gt=0, le=20)
     department: Optional[str] = None
     level: Optional[str] = None
     semester: Optional[str] = None

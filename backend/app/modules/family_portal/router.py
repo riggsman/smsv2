@@ -5,10 +5,8 @@ attendance, published report cards and fee account. A parent receives each
 linked child. An unverified parent link is named, and its records stay hidden.
 """
 
-from io import BytesIO
 
 from fastapi import APIRouter, Depends, HTTPException, Query
-from fastapi.responses import StreamingResponse
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -24,7 +22,6 @@ from app.db.models.fees import Invoice, Payment, Receipt
 from app.db.models.identity import Parent, ParentLink, School, Student
 from app.modules.academic_calendar.service import get_institution_type_code
 from app.modules.access.academic_year import read_school_academic_year
-from app.modules.family_portal.report_card_pdf import render_report_card_pdf
 from app.modules.family_portal.scope import family_student_ids
 from app.modules.performance.service import _period
 from app.modules.subscriptions.guards import require_downloads_allowed
@@ -364,58 +361,16 @@ async def report_card_file(
     if await _outstanding_fee(db, school_id, card.student_id):
         raise HTTPException(status_code=403, detail=OUTSTANDING_FEE)
 
-    student = await db.get(Student, card.student_id)
-    if student is None or student.school_id != school_id:
-        raise HTTPException(status_code=404, detail="Report card not found")
-    school = await db.get(School, school_id)
-    enrollment = await db.scalar(
-        select(Enrollment).where(
-            Enrollment.school_id == school_id,
-            Enrollment.student_id == card.student_id,
-            Enrollment.academic_year == card.academic_year,
-            Enrollment.status == "ACTIVE",
-        )
-    )
-    class_obj = await db.get(Class, enrollment.class_id) if enrollment else None
-    stream_obj = await db.get(Stream, enrollment.stream_id) if enrollment else None
-    type_code = await get_institution_type_code(db, school_id)
-    rules = list((await db.scalars(
-        select(RemarkRule).where(RemarkRule.school_id == school_id, RemarkRule.active.is_(True))
-    )).all())
-    period = await _period(db, school_id, student, type_code, card.academic_year, card.term, rules)
-    subjects = [
-        {
-            "name": course["name"],
-            "components": course["components"],
-            "average_20": course["average_20"],
-            "grade": course["grade"],
-        }
-        for course in period["courses"]
-    ]
-    pdf = render_report_card_pdf({
-        "school_name": school.name if school else None,
-        "student_name": student.name if student else None,
-        "class_name": class_obj.name if class_obj else None,
-        "stream_name": stream_obj.name if stream_obj else None,
-        "academic_year": card.academic_year,
-        "term": card.term,
-        "period_type": card.period_type,
-        "subjects": subjects,
-        "average": card.average if card.average is not None else period["average_20"],
-        "rank": card.rank,
-        "total_students": card.total_students,
-        "mention": card.mention,
-        "overall_remark": card.overall_remark,
-    })
-    period_name = "semester" if card.period_type == "SEMESTER" else "term"
-    filename = f"report-card-{card.academic_year}-{period_name}-{card.term}.pdf"
-    if card.status == "PUBLISHED":
-        card.status = "DOWNLOADED"
-        await db.commit()
-    return StreamingResponse(
-        BytesIO(pdf),
-        media_type="application/pdf",
-        headers={"Content-Disposition": f'{disposition}; filename="{filename}"'},
+    from app.modules.documents.router import report_card as report_card_document
+
+    return await report_card_document(
+        card.student_id,
+        academic_year=card.academic_year,
+        term=card.term,
+        inline=disposition == "inline",
+        db=db,
+        current_user=current_user,
+        tenant=tenant,
     )
 
 

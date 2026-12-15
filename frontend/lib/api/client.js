@@ -60,18 +60,48 @@ async function request(input, init) {
     }
     return (await res.json());
 }
-async function fetchBlob(path) {
+async function fetchBlob(path, init) {
     const { accessToken } = (await import("@/lib/store/auth")).useAuthStore.getState();
-    const headers = accessToken ? { Authorization: `Bearer ${accessToken}` } : {};
-    const res = await fetch(`${API_URL}${path.toString().replace(API_URL, "")}`, { headers });
+    const headers = { ...(init?.headers || {}) };
+    if (accessToken)
+        headers.Authorization = `Bearer ${accessToken}`;
+    const res = await fetch(`${API_URL}${path.toString().replace(API_URL, "")}`, { ...init, headers });
     if (!res.ok) {
         const body = (await res.json().catch(() => null)) || {};
         throw new Error(toMessage(body.error?.message) || toMessage(body.detail) || "Download failed");
     }
     return res.blob();
 }
+function saveBlob(blob, filename) {
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = filename;
+    document.body.appendChild(anchor);
+    anchor.click();
+    anchor.remove();
+    URL.revokeObjectURL(url);
+}
+/** Absolute address of an API path (for <img src> of public endpoints). */
+export function apiUrl(path) {
+    if (!path)
+        return null;
+    const origin = API_URL.replace(/\/api\/v1\/?$/, "");
+    return path.startsWith("/api/") ? `${origin}${path}` : `${API_URL}${path}`;
+}
 export const api = {
     get: (path, init) => request(path, { ...init, method: "GET" }),
+    /** PUT a FormData body (file uploads). */
+    uploadPut: (path, body, init) => request(path, { ...init, method: "PUT", body }),
+    /** POST JSON and save the file the server streams back (nothing is kept server-side). */
+    downloadPost: async (path, body, filename) => {
+        const blob = await fetchBlob(path, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(body),
+        });
+        saveBlob(blob, filename);
+    },
     post: (path, body, init) => request(path, { ...init, method: "POST", body: body ? JSON.stringify(body) : undefined }),
     upload: (path, body, init) => request(path, { ...init, method: "POST", body }),
     download: async (path, filename) => {

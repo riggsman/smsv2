@@ -23,7 +23,6 @@ class InstitutionUpdateRequest(BaseModel):
     section: Optional[str] = Field(default=None, pattern="^(FR|EN|BILINGUAL)$")
     city: Optional[str] = Field(default=None, max_length=100)
     phone: Optional[str] = Field(default=None, max_length=50)
-    logo: Optional[str] = Field(default=None, max_length=500)
     institution_type_id: Optional[int] = None
     code: Optional[str] = Field(default=None, max_length=50)
     email: Optional[str] = Field(default=None, max_length=255)

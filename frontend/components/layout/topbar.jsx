@@ -9,6 +9,7 @@ import { NotificationMenu } from "@/components/layout/notification-menu";
 import { LanguageSwitcher } from "@/components/layout/language-switcher";
 import { portalHome, roleLabel } from "@/lib/access/role-portals";
 import styles from "./shell.module.css";
+import { useBranding } from "@/lib/branding";
 export function Topbar() {
     const { user } = useAuthStore();
     const { isConnected, fetchNotifications } = useNotificationStore();
@@ -19,6 +20,7 @@ export function Topbar() {
         if (user)
             fetchNotifications();
     }, [user?.userType]);
+    const { logoUrl } = useBranding();
     const initials = (user?.name || "U")
         .split(" ")
         .filter(Boolean)
@@ -26,7 +28,7 @@ export function Topbar() {
         .join("")
         .slice(0, 2)
         .toUpperCase();
-    return (_jsxs("header", { className: styles.topbar, children: [_jsxs("div", { className: styles.brand, children: [_jsx(MobileNav, {}), _jsx(Link, { href: homeHref, className: styles.logo, "aria-label": "EduSphere dashboard", children: "E" }), _jsxs("span", { children: ["EduSphere", _jsx("span", { className: styles.brandSub, style: { display: "block" }, children: isPlatform
+    return (_jsxs("header", { className: styles.topbar, children: [_jsxs("div", { className: styles.brand, children: [_jsx(MobileNav, {}), _jsx(Link, { href: homeHref, className: styles.logo, "aria-label": "EduSphere dashboard", style: logoUrl ? { background: "#fff", padding: 2 } : undefined, children: logoUrl ? _jsx("img", { src: logoUrl, alt: "", style: { width: "100%", height: "100%", objectFit: "contain" } }) : "E" }), _jsxs("span", { children: ["EduSphere", _jsx("span", { className: styles.brandSub, style: { display: "block" }, children: isPlatform
                                     ? tx("navigation.platform-administration")
                                     : user?.institutionName || (user?.schoolId ? `Institution ${user.schoolId}` : tx("navigation.tenant-workspace")) })] })] }), _jsxs("div", { className: styles.topActions, children: [_jsx("span", { className: styles.workspace, children: isPlatform
                             ? tx("navigation.platform-workspace")

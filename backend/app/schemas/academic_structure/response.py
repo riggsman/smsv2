@@ -88,6 +88,7 @@ class SubjectResponse(BaseModel):
     code: Optional[str]
     cycle: Optional[str]
     credits: int
+    coefficient: float = 1
     department: Optional[str] = None
     level: Optional[str] = None
     semester: Optional[str] = None

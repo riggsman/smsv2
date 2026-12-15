@@ -7,11 +7,6 @@ from sqlalchemy import select, and_, func, update
 from typing import List, Optional
 from datetime import datetime, timezone
 import uuid
-from io import BytesIO
-from reportlab.pdfgen import canvas as pdf_canvas
-from reportlab.lib.pagesizes import letter
-from reportlab.lib.units import inch
-from fastapi.responses import StreamingResponse
 
 from app.core.database import get_db
 from app.modules.access.service import require_feature
@@ -971,58 +966,7 @@ async def download_receipt(
     tenant: dict = Depends(get_tenant_context),
     _download_access: dict = Depends(require_downloads_allowed),
 ):
-    """Download receipt PDF. Generates PDF on-the-fly and streams to client."""
-    school_id = tenant["school_id"]
-    user_id = current_user["user_id"]
+    """Download the receipt PDF. Rendered in memory by the documents module; nothing is stored."""
+    from app.modules.documents.router import receipt_response
 
-    obj = await db.get(Receipt, receipt_id)
-    if not obj or obj.school_id != school_id:
-        raise HTTPException(status_code=404, detail="Receipt not found")
-    allowed = await family_student_ids(db, school_id, current_user)
-    if allowed is not None and obj.student_id not in allowed:
-        raise HTTPException(status_code=403, detail="Insufficient permissions")
-
-    # Log download
-    obj.downloaded_at = datetime.now(timezone.utc)
-    obj.downloaded_by = user_id
-    await db.commit()
-    await db.refresh(obj)
-
-    # Generate PDF on-the-fly and stream to client
-    pdf_buffer = BytesIO()
-    c = pdf_canvas.Canvas(pdf_buffer, pagesize=letter)
-    width, height = letter
-
-    # Header
-    c.setFont("Helvetica-Bold", 20)
-    c.drawString(1 * inch, height - 1 * inch, "RECEIPT")
-    c.setFont("Helvetica", 12)
-    c.drawString(1 * inch, height - 1.3 * inch, f"Receipt Number: {obj.receipt_number}")
-    c.drawString(1 * inch, height - 1.6 * inch, f"Date: {obj.confirmed_at.strftime('%Y-%m-%d') if obj.confirmed_at else 'N/A'}")
-
-    # School info
-    c.drawString(1 * inch, height - 2.2 * inch, f"School ID: {obj.school_id}")
-
-    # Student info
-    c.drawString(1 * inch, height - 2.8 * inch, f"Student ID: {obj.student_id or 'N/A'}")
-
-    # Payment details
-    c.drawString(1 * inch, height - 3.4 * inch, "Payment Details:")
-    c.drawString(1 * inch, height - 3.8 * inch, f"  Amount: {(obj.amount or 0) / 100:.2f} XAF")
-    c.drawString(1 * inch, height - 4.1 * inch, f"  Method: {obj.method or 'N/A'}")
-    c.drawString(1 * inch, height - 4.5 * inch, f"  Status: {obj.status or 'CONFIRMED'}")
-
-    c.drawString(1 * inch, height - 5.2 * inch, "Thank you for your payment!")
-
-    c.showPage()
-    c.save()
-
-    pdf_buffer.seek(0)
-
-    return StreamingResponse(
-        pdf_buffer,
-        media_type="application/pdf",
-        headers={
-            "Content-Disposition": f'attachment; filename="receipt_{obj.receipt_number}.pdf"'
-        },
-    )
+    return await receipt_response(db, tenant["school_id"], current_user, receipt_id)
