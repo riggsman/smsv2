@@ -2843,5 +2843,22 @@
   "institution.subscription-the-current-period-has-ended": "La période en cours est terminée.",
   "institution.subscription-started": "Début",
   "institution.subscription-access-ends": "Fin de l'accès",
-  "institution.subscription-adjust-in-subscriptions": "Modifier dans Abonnements"
+  "institution.subscription-adjust-in-subscriptions": "Modifier dans Abonnements",
+  "common.pagination-pagination": "Pagination",
+  "common.pagination-rows-per-page": "Lignes par page",
+  "common.pagination-of": "sur",
+  "common.pagination-previous-page": "Page précédente",
+  "common.pagination-next-page": "Page suivante",
+  "subscription.tabs-new-plan": "Nouvelle formule",
+  "subscription.tabs-the-subscription-policy-could-not-be-loaded": "Impossible de charger la politique d'abonnement.",
+  "subscription.tabs-every": "toutes les",
+  "subscription.tabs-plans": "formules",
+  "subscription.tabs-records": "enregistrements",
+  "institution.subscription-amount-paid-for-this-period": "Montant payé pour cette période",
+  "institution.subscription-free-no-payment-required": "Gratuit : aucun paiement requis",
+  "institution.subscription-plan-price-no-payment-recorded": "Prix de la formule, aucun paiement enregistré",
+  "institution.subscription-renews-per-plan-period": "Renouvelé selon la période de la formule",
+  "institution.subscription-subscription-length": "Durée de l'abonnement",
+  "institution.subscription-plan-length": "Durée de la formule",
+  "institution.subscription-from-start-date-to-expiry": "De la date de début à l'expiration"
 }

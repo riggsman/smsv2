@@ -11,7 +11,7 @@ from app.core.security import get_current_user
 from app.core.tenant import get_tenant_context
 from app.db.models.fees import Payment, Receipt
 from app.db.models.subscriptions import SubscriptionPlan, TenantSubscription
-from app.modules.subscriptions.access import get_subscription_access
+from app.modules.subscriptions.access import get_subscription_access, subscription_details
 from app.modules.subscriptions.payments import (
     create_subscription_checkout,
     is_subscription_payment,
@@ -50,6 +50,7 @@ async def get_current_subscription(
         expires_at=subscription.expires_at if subscription else None,
         cancelled_at=subscription.cancelled_at if subscription else None,
         last_payment_id=subscription.last_payment_id if subscription else None,
+        details=await subscription_details(db, subscription),
     )
 
 

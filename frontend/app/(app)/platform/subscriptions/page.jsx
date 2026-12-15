@@ -1,7 +1,8 @@
-import { jsx as _jsx, jsxs as _jsxs } from "react/jsx-runtime";
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { Building2, Layers, PlusCircle, ShieldCheck } from "lucide-react";
 import { api } from "@/lib/api/client";
 import styles from "../../admin.module.css";
+import { Pagination, usePagination } from "@/components/ui/pagination";
 import { useI18n } from "@/components/providers/i18n-provider";
 import { enterTenantScope, exitTenantScope, usePlatformScope } from "@/lib/platform-scope";
 const emptyPlan = {
@@ -32,6 +33,8 @@ export default function PlatformSubscriptionsPage() {
     const [message, setMessage] = useState(null);
     const [error, setError] = useState(null);
     const [loading, setLoading] = useState(true);
+    const subscriptionPage = usePagination(subscriptions, 10);
+    const [tab, setTab] = useState("subscriptions");
     const { tr } = useI18n();
     // Plans apply to every tenant (read-only while one is selected); a
     // tenant's subscription is adjusted only while working in its scope.
@@ -104,6 +107,7 @@ export default function PlatformSubscriptionsPage() {
             setPlanForm({ ...emptyPlan });
             setEditingPlan(null);
             setMessage(editingPlan !== null ? "Plan updated." : "Plan created.");
+            setTab("catalogue");
             await load();
         }
         catch (caught) {
@@ -127,11 +131,288 @@ export default function PlatformSubscriptionsPage() {
             setError(caught instanceof Error ? caught.message : "Could not update subscription");
         }
     };
-    return (_jsxs("div", { className: styles.page, children: [_jsx("div", { className: styles.crumb, children: "EduSphere / Platform administration / Subscriptions & Plans" }), _jsxs("div", { className: styles.head, children: [_jsxs("div", { children: [_jsx("div", { className: `${styles.tag} ${styles.tagPlatform}`, children: "PLATFORM ADMIN VIEW \u00B7 GLOBAL" }), _jsx("h1", { children: "Subscriptions & Plans" }), _jsx("p", { children: "Manage tenant plans, subscription periods and platform access policy." })] }), _jsxs("div", { className: styles.actions, children: [_jsx("button", { className: `${styles.btn} ${styles.btnPrimary}`, onClick: () => { setPlanForm({ ...emptyPlan }); setEditingPlan(null); }, children: "\uFF0B New plan" }), _jsx("button", { className: styles.btn, onClick: () => void load(), children: "Refresh" })] })] }), message && _jsx("div", { className: styles.notice, children: message }), error && _jsx("div", { className: styles.error, children: error }), loading && _jsx("div", { className: styles.empty, children: "Loading subscription records\u2026" }), _jsxs("div", { className: styles.stats, children: [_jsxs("div", { className: styles.stat, children: [_jsxs("div", { className: styles.statTop, children: [_jsx("span", { children: "Subscriptions" }), _jsx("span", { className: styles.statIcon, children: "\u25A3" })] }), _jsx("strong", { children: subscriptions.length })] }), _jsxs("div", { className: styles.stat, children: [_jsxs("div", { className: styles.statTop, children: [_jsx("span", { children: "Active" }), _jsx("span", { className: styles.statIcon, children: "\u2713" })] }), _jsx("strong", { children: stats.active })] }), _jsxs("div", { className: styles.stat, children: [_jsxs("div", { className: styles.statTop, children: [_jsx("span", { children: "Needs attention" }), _jsx("span", { className: styles.statIcon, children: "\u26A0" })] }), _jsx("strong", { children: stats.attention })] }), _jsxs("div", { className: styles.stat, children: [_jsxs("div", { className: styles.statTop, children: [_jsx("span", { children: "Plans" }), _jsx("span", { className: styles.statIcon, children: "\u25C7" })] }), _jsx("strong", { children: stats.plans })] })] }), _jsxs("section", { className: styles.panel, children: [_jsxs("div", { className: styles.panelHead, children: [_jsx("h3", { children: "Tenant subscriptions" }), _jsxs("span", { className: `${styles.pill} ${styles.pillBlue}`, children: [subscriptions.length, " records"] })] }), _jsx("div", { className: styles.tableWrap, children: _jsxs("table", { className: styles.table, children: [_jsx("thead", { children: _jsxs("tr", { children: [_jsx("th", { children: "Institution" }), _jsx("th", { children: "Plan" }), _jsx("th", { children: "Status" }), _jsx("th", { children: "Access" }), _jsx("th", { children: "Expires" }), _jsx("th", { children: "Actions" })] }) }), _jsxs("tbody", { children: [subscriptions.map((item) => (_jsxs("tr", { children: [_jsx("td", { children: _jsx("b", { children: item.school_name ?? `School #${item.school_id}` }) }), _jsx("td", { children: item.plan_name ?? "—" }), _jsx("td", { children: _jsx("span", { className: `${styles.pill} ${pillClass(item.status)}`, children: item.status }) }), _jsx("td", { children: _jsx("span", { className: `${styles.pill} ${pillClass(item.access_state ?? "")}`, children: item.access_state ?? "—" }) }), _jsx("td", { children: new Date(item.expires_at).toLocaleDateString() }), _jsx("td", { children: !inScope(item.school_id) ? _jsx("button", { className: `${styles.btn} ${styles.btnSmall}`, onClick: () => workIn(item.school_id), children: tr("Work in this institution") }) : _jsx("button", { className: `${styles.btn} ${styles.btnSmall}`, onClick: () => {
-                                                            setEditingSubscription(item.id);
-                                                            setSubscriptionForm({ plan_id: item.plan_id, status: item.status, expires_at: item.expires_at.slice(0, 10) });
-                                                        }, children: "Adjust" }) })] }, item.id))), editingSubscription !== null && (_jsx("tr", { children: _jsxs("td", { colSpan: 6, children: [_jsxs("div", { className: styles.formGrid, children: [_jsxs("div", { className: styles.field, children: [_jsx("label", { children: "Plan" }), _jsx("select", { className: styles.input, value: subscriptionForm.plan_id, onChange: (event) => setSubscriptionForm({ ...subscriptionForm, plan_id: Number(event.target.value) }), children: plans.map((plan) => _jsx("option", { value: plan.id, children: plan.name }, plan.id)) })] }), _jsxs("div", { className: styles.field, children: [_jsx("label", { children: "Status" }), _jsxs("select", { className: styles.input, value: subscriptionForm.status, onChange: (event) => setSubscriptionForm({ ...subscriptionForm, status: event.target.value }), children: [_jsx("option", { children: "ACTIVE" }), _jsx("option", { children: "CANCELLED" })] })] }), _jsxs("div", { className: styles.field, children: [_jsx("label", { children: "Expires at" }), _jsx("input", { className: styles.input, type: "date", value: subscriptionForm.expires_at, onChange: (event) => setSubscriptionForm({ ...subscriptionForm, expires_at: event.target.value }) })] })] }), _jsxs("div", { className: styles.formActions, children: [_jsx("button", { className: styles.btn, onClick: () => setEditingSubscription(null), children: "Cancel" }), _jsx("button", { className: `${styles.btn} ${styles.btnPrimary}`, onClick: () => void saveSubscription(editingSubscription), children: "Save changes" })] })] }) }))] })] }) })] }), _jsxs("section", { className: styles.panel, children: [_jsxs("div", { className: styles.panelHead, children: [_jsx("h3", { children: editingPlan !== null ? "Edit plan" : "Create plan" }), _jsx("span", { className: `${styles.pill} ${styles.pillBlue}`, children: "Platform catalogue" })] }), _jsxs("div", { className: styles.formGrid, children: [_jsxs("div", { className: styles.field, children: [_jsx("label", { children: "Code" }), _jsx("input", { className: styles.input, value: planForm.code, disabled: editingPlan !== null, onChange: (event) => setPlanForm({ ...planForm, code: event.target.value.toUpperCase() }) })] }), _jsxs("div", { className: styles.field, children: [_jsx("label", { children: "Name" }), _jsx("input", { className: styles.input, value: planForm.name, onChange: (event) => setPlanForm({ ...planForm, name: event.target.value }) })] }), _jsxs("div", { className: styles.field, children: [_jsx("label", { children: "Price (XAF)" }), _jsx("input", { className: styles.input, type: "number", value: planForm.price_xaf, onChange: (event) => setPlanForm({ ...planForm, price_xaf: event.target.value }) })] }), _jsxs("div", { className: styles.field, children: [_jsx("label", { children: "Billing period" }), _jsxs("select", { className: styles.input, value: planForm.billing_period, onChange: (event) => setPlanForm({ ...planForm, billing_period: event.target.value }), children: [_jsx("option", { children: "MONTHLY" }), _jsx("option", { children: "QUARTERLY" }), _jsx("option", { children: "ANNUAL" })] })] }), _jsxs("div", { className: styles.field, children: [_jsx("label", { children: "Duration (days)" }), _jsx("input", { className: styles.input, type: "number", value: planForm.duration_days, onChange: (event) => setPlanForm({ ...planForm, duration_days: event.target.value }) })] }), _jsxs("div", { className: styles.field, children: [_jsx("label", { children: "Sort order" }), _jsx("input", { className: styles.input, type: "number", value: planForm.sort_order, onChange: (event) => setPlanForm({ ...planForm, sort_order: event.target.value }) })] }), _jsxs("div", { className: styles.field, children: [_jsx("label", { children: "Max students" }), _jsx("input", { className: styles.input, type: "number", value: planForm.max_students, onChange: (event) => setPlanForm({ ...planForm, max_students: event.target.value }) })] }), _jsxs("div", { className: styles.field, children: [_jsx("label", { children: "Max users" }), _jsx("input", { className: styles.input, type: "number", value: planForm.max_users, onChange: (event) => setPlanForm({ ...planForm, max_users: event.target.value }) })] }), _jsxs("div", { className: `${styles.field} ${styles.fieldFull}`, children: [_jsx("label", { children: "Description" }), _jsx("textarea", { className: styles.input, value: planForm.description, onChange: (event) => setPlanForm({ ...planForm, description: event.target.value }) })] }), _jsx("div", { className: `${styles.field} ${styles.fieldFull}`, children: _jsxs("label", { children: [_jsx("input", { type: "checkbox", checked: planForm.is_active, onChange: (event) => setPlanForm({ ...planForm, is_active: event.target.checked }) }), " Active"] }) })] }), _jsxs("div", { className: styles.formActions, children: [editingPlan !== null && _jsx("button", { className: styles.btn, onClick: () => { setEditingPlan(null); setPlanForm({ ...emptyPlan }); }, children: "Cancel" }), _jsx("button", { className: `${styles.btn} ${styles.btnPrimary}`, onClick: () => void savePlan(), children: editingPlan !== null ? "Save plan" : "Create plan" })] })] }), _jsxs("section", { className: styles.panel, children: [_jsxs("div", { className: styles.panelHead, children: [_jsx("h3", { children: "Plan catalogue" }), _jsxs("span", { className: `${styles.pill} ${styles.pillBlue}`, children: [plans.length, " plans"] })] }), _jsx("div", { className: styles.tableWrap, children: _jsxs("table", { className: styles.table, children: [_jsx("thead", { children: _jsxs("tr", { children: [_jsx("th", { children: "Code" }), _jsx("th", { children: "Name" }), _jsx("th", { children: "Price" }), _jsx("th", { children: "Period" }), _jsx("th", { children: "Status" }), _jsx("th", { children: "Actions" })] }) }), _jsx("tbody", { children: plans.map((plan) => (_jsxs("tr", { children: [_jsx("td", { children: _jsx("b", { children: plan.code }) }), _jsx("td", { children: plan.name }), _jsxs("td", { children: [plan.price_xaf.toLocaleString(), " XAF"] }), _jsxs("td", { children: [plan.billing_period, " \u00B7 ", plan.duration_days, "d"] }), _jsx("td", { children: _jsx("span", { className: `${styles.pill} ${pillClass(plan.is_active ? "ACTIVE" : "DISABLED")}`, children: plan.is_active ? "ACTIVE" : "DISABLED" }) }), _jsxs("td", { children: [_jsx("button", { className: `${styles.btn} ${styles.btnSmall}`, onClick: () => {
-                                                            setEditingPlan(plan.id);
-                                                            setPlanForm({ code: plan.code, name: plan.name, description: plan.description ?? "", price_xaf: String(plan.price_xaf), billing_period: plan.billing_period, duration_days: String(plan.duration_days), is_active: plan.is_active, max_students: plan.max_students ? String(plan.max_students) : "", max_users: plan.max_users ? String(plan.max_users) : "", sort_order: String(plan.sort_order) });
-                                                        }, children: "Edit" }), deletePlanId === plan.id ? (_jsx("button", { className: `${styles.btn} ${styles.btnSmall} ${styles.btnDanger}`, disabled: Boolean(tenant), onClick: async () => { await api.delete(`/platform/subscription-plans/${plan.id}`); setDeletePlanId(null); await load(); }, children: "Confirm" })) : (_jsx("button", { className: `${styles.btn} ${styles.btnSmall} ${styles.btnDanger}`, onClick: () => setDeletePlanId(plan.id), children: "Delete" }))] })] }, plan.id))) })] }) })] }), policy && (_jsxs("section", { className: styles.panel, children: [_jsxs("div", { className: styles.panelHead, children: [_jsx("h3", { children: "Subscription policy" }), _jsx("span", { className: `${styles.pill} ${styles.pillBlue}`, children: "Environment-controlled" })] }), _jsxs("div", { className: styles.featureList, children: [_jsx("div", { className: styles.feature, children: _jsxs("div", { children: [_jsx("b", { children: "Grace period" }), _jsxs("small", { children: [policy.grace_days, " days after expiry"] })] }) }), _jsx("div", { className: styles.feature, children: _jsxs("div", { children: [_jsx("b", { children: "Reminder lead days" }), _jsxs("small", { children: [policy.reminder_lead_days.join(", ") || "None", " days"] })] }) }), _jsx("div", { className: styles.feature, children: _jsxs("div", { children: [_jsx("b", { children: "Reminders" }), _jsxs("small", { children: [policy.reminders_enabled ? "Enabled" : "Disabled", " \u00B7 every ", policy.reminder_check_hours, "h"] })] }) }), _jsx("div", { className: styles.feature, children: _jsxs("div", { children: [_jsx("b", { children: "Support email" }), _jsx("small", { children: policy.support_email })] }) })] })] }))] }));
+    const tabs = [
+        ["subscriptions", tr("Tenant subscriptions"), Building2, subscriptions.length],
+        ["plan", editingPlan !== null ? tr("Edit plan") : tr("Create plan"), PlusCircle, null],
+        ["catalogue", tr("Plan catalogue"), Layers, plans.length],
+        ["policy", tr("Subscription policy"), ShieldCheck, null],
+    ];
+    const startNewPlan = () => {
+        setPlanForm({ ...emptyPlan });
+        setEditingPlan(null);
+        setTab("plan");
+    };
+    const editPlan = (plan) => {
+        setEditingPlan(plan.id);
+        setPlanForm({
+            code: plan.code,
+            name: plan.name,
+            description: plan.description ?? "",
+            price_xaf: String(plan.price_xaf),
+            billing_period: plan.billing_period,
+            duration_days: String(plan.duration_days),
+            is_active: plan.is_active,
+            max_students: plan.max_students ? String(plan.max_students) : "",
+            max_users: plan.max_users ? String(plan.max_users) : "",
+            sort_order: String(plan.sort_order),
+        });
+        setTab("plan");
+    };
+    const field = (label, input, full = false) => (
+        <div className={full ? `${styles.field} ${styles.fieldFull}` : styles.field}>
+            <label>{label}</label>
+            {input}
+        </div>
+    );
+    const setPlan = (key) => (event) => setPlanForm({ ...planForm, [key]: event.target.value });
+
+    return (
+        <div className={styles.page}>
+            <div className={styles.crumb}>EduSphere / Platform administration / Subscriptions &amp; Plans</div>
+            <div className={styles.head}>
+                <div>
+                    <div className={`${styles.tag} ${styles.tagPlatform}`}>PLATFORM ADMIN VIEW · GLOBAL</div>
+                    <h1>{tr("Subscriptions & Plans")}</h1>
+                    <p>{tr("Manage tenant plans, subscription periods and platform access policy.")}</p>
+                </div>
+                <div className={styles.actions}>
+                    <button className={`${styles.btn} ${styles.btnPrimary}`} onClick={startNewPlan}>＋ {tr("New plan")}</button>
+                    <button className={styles.btn} onClick={() => void load()}>{tr("Refresh")}</button>
+                </div>
+            </div>
+            {message && <div className={styles.notice}>{message}</div>}
+            {error && <div className={styles.error}>{error}</div>}
+            {loading && <div className={styles.empty}>{tr("Loading subscription records…")}</div>}
+
+            <div className={styles.stats}>
+                {[
+                    [tr("Subscriptions"), "▣", subscriptions.length],
+                    [tr("Active"), "✓", stats.active],
+                    [tr("Needs attention"), "⚠", stats.attention],
+                    [tr("Plans"), "◇", stats.plans],
+                ].map(([label, icon, value]) => (
+                    <div key={label} className={styles.stat}>
+                        <div className={styles.statTop}><span>{label}</span><span className={styles.statIcon}>{icon}</span></div>
+                        <strong>{value}</strong>
+                    </div>
+                ))}
+            </div>
+
+            <div className="overflow-x-auto border-b border-gray-200">
+                <div role="tablist" aria-label={tr("Subscriptions & Plans")} className="flex min-w-max gap-1">
+                    {tabs.map(([key, label, Icon, count]) => {
+                        const selected = tab === key;
+                        return (
+                            <button
+                                key={key}
+                                type="button"
+                                role="tab"
+                                id={`subscriptions-tab-${key}`}
+                                aria-selected={selected}
+                                aria-controls={`subscriptions-panel-${key}`}
+                                onClick={() => setTab(key)}
+                                className={`inline-flex items-center gap-2 border-b-2 px-4 py-2.5 text-sm font-medium transition-colors ${selected
+                                    ? "border-primary text-primary"
+                                    : "border-transparent text-gray-500 hover:border-gray-300 hover:text-gray-800"}`}
+                            >
+                                <Icon className="h-4 w-4" aria-hidden="true" />
+                                {label}
+                                {count != null && !loading ? (
+                                    <span className={`rounded-full px-1.5 py-0.5 text-[10px] font-semibold ${selected ? "bg-primary/10 text-primary" : "bg-gray-100 text-gray-600"}`}>{count}</span>
+                                ) : null}
+                            </button>
+                        );
+                    })}
+                </div>
+            </div>
+
+            <div role="tabpanel" id="subscriptions-panel-subscriptions" aria-labelledby="subscriptions-tab-subscriptions" hidden={tab !== "subscriptions"}>
+                <section className={styles.panel}>
+                    <div className={styles.panelHead}>
+                        <h3>{tr("Tenant subscriptions")}</h3>
+                        <span className={`${styles.pill} ${styles.pillBlue}`}>{subscriptions.length} {tr("records")}</span>
+                    </div>
+                    <div className={styles.tableWrap}>
+                        <table className={styles.table}>
+                            <thead>
+                                <tr>
+                                    <th>{tr("Institution")}</th>
+                                    <th>{tr("Plan")}</th>
+                                    <th>{tr("Status")}</th>
+                                    <th>{tr("Access")}</th>
+                                    <th>{tr("Expires")}</th>
+                                    <th>{tr("Actions")}</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {subscriptionPage.pageItems.map((item) => (
+                                    <tr key={item.id}>
+                                        <td><b>{item.school_name ?? `School #${item.school_id}`}</b></td>
+                                        <td>{item.plan_name ?? "—"}</td>
+                                        <td><span className={`${styles.pill} ${pillClass(item.status)}`}>{item.status}</span></td>
+                                        <td><span className={`${styles.pill} ${pillClass(item.access_state ?? "")}`}>{item.access_state ?? "—"}</span></td>
+                                        <td>{new Date(item.expires_at).toLocaleDateString()}</td>
+                                        <td>
+                                            {!inScope(item.school_id) ? (
+                                                <button className={`${styles.btn} ${styles.btnSmall}`} onClick={() => workIn(item.school_id)}>{tr("Work in this institution")}</button>
+                                            ) : (
+                                                <button
+                                                    className={`${styles.btn} ${styles.btnSmall}`}
+                                                    onClick={() => {
+                                                        setEditingSubscription(item.id);
+                                                        setSubscriptionForm({ plan_id: item.plan_id, status: item.status, expires_at: item.expires_at.slice(0, 10) });
+                                                    }}
+                                                >
+                                                    {tr("Adjust")}
+                                                </button>
+                                            )}
+                                        </td>
+                                    </tr>
+                                ))}
+                                {editingSubscription !== null && (
+                                    <tr>
+                                        <td colSpan={6}>
+                                            <div className={styles.formGrid}>
+                                                {field(tr("Plan"), (
+                                                    <select className={styles.input} value={subscriptionForm.plan_id} onChange={(event) => setSubscriptionForm({ ...subscriptionForm, plan_id: Number(event.target.value) })}>
+                                                        {plans.map((plan) => <option key={plan.id} value={plan.id}>{plan.name}</option>)}
+                                                    </select>
+                                                ))}
+                                                {field(tr("Status"), (
+                                                    <select className={styles.input} value={subscriptionForm.status} onChange={(event) => setSubscriptionForm({ ...subscriptionForm, status: event.target.value })}>
+                                                        <option>ACTIVE</option>
+                                                        <option>CANCELLED</option>
+                                                    </select>
+                                                ))}
+                                                {field(tr("Expires at"), (
+                                                    <input className={styles.input} type="date" value={subscriptionForm.expires_at} onChange={(event) => setSubscriptionForm({ ...subscriptionForm, expires_at: event.target.value })} />
+                                                ))}
+                                            </div>
+                                            <div className={styles.formActions}>
+                                                <button className={styles.btn} onClick={() => setEditingSubscription(null)}>{tr("Cancel")}</button>
+                                                <button className={`${styles.btn} ${styles.btnPrimary}`} onClick={() => void saveSubscription(editingSubscription)}>{tr("Save changes")}</button>
+                                            </div>
+                                        </td>
+                                    </tr>
+                                )}
+                            </tbody>
+                        </table>
+                    </div>
+                    <Pagination {...subscriptionPage} />
+                </section>
+            </div>
+
+            <div role="tabpanel" id="subscriptions-panel-plan" aria-labelledby="subscriptions-tab-plan" hidden={tab !== "plan"}>
+                <section className={styles.panel}>
+                    <div className={styles.panelHead}>
+                        <h3>{editingPlan !== null ? tr("Edit plan") : tr("Create plan")}</h3>
+                        <span className={`${styles.pill} ${styles.pillBlue}`}>{tr("Platform catalogue")}</span>
+                    </div>
+                    <div className={styles.formGrid}>
+                        {field(tr("Code"), <input className={styles.input} value={planForm.code} disabled={editingPlan !== null} onChange={(event) => setPlanForm({ ...planForm, code: event.target.value.toUpperCase() })} />)}
+                        {field(tr("Name"), <input className={styles.input} value={planForm.name} onChange={setPlan("name")} />)}
+                        {field(tr("Price (XAF)"), <input className={styles.input} type="number" value={planForm.price_xaf} onChange={setPlan("price_xaf")} />)}
+                        {field(tr("Billing period"), (
+                            <select className={styles.input} value={planForm.billing_period} onChange={setPlan("billing_period")}>
+                                <option>MONTHLY</option>
+                                <option>QUARTERLY</option>
+                                <option>ANNUAL</option>
+                            </select>
+                        ))}
+                        {field(tr("Duration (days)"), <input className={styles.input} type="number" value={planForm.duration_days} onChange={setPlan("duration_days")} />)}
+                        {field(tr("Sort order"), <input className={styles.input} type="number" value={planForm.sort_order} onChange={setPlan("sort_order")} />)}
+                        {field(tr("Max students"), <input className={styles.input} type="number" value={planForm.max_students} onChange={setPlan("max_students")} />)}
+                        {field(tr("Max users"), <input className={styles.input} type="number" value={planForm.max_users} onChange={setPlan("max_users")} />)}
+                        {field(tr("Description"), <textarea className={styles.input} value={planForm.description} onChange={setPlan("description")} />, true)}
+                        <div className={`${styles.field} ${styles.fieldFull}`}>
+                            <label>
+                                <input type="checkbox" checked={planForm.is_active} onChange={(event) => setPlanForm({ ...planForm, is_active: event.target.checked })} /> {tr("Active")}
+                            </label>
+                        </div>
+                    </div>
+                    <div className={styles.formActions}>
+                        {editingPlan !== null && (
+                            <button className={styles.btn} onClick={() => { setEditingPlan(null); setPlanForm({ ...emptyPlan }); setTab("catalogue"); }}>{tr("Cancel")}</button>
+                        )}
+                        <button className={`${styles.btn} ${styles.btnPrimary}`} onClick={() => void savePlan()}>
+                            {editingPlan !== null ? tr("Save plan") : tr("Create plan")}
+                        </button>
+                    </div>
+                </section>
+            </div>
+
+            <div role="tabpanel" id="subscriptions-panel-catalogue" aria-labelledby="subscriptions-tab-catalogue" hidden={tab !== "catalogue"}>
+                <section className={styles.panel}>
+                    <div className={styles.panelHead}>
+                        <h3>{tr("Plan catalogue")}</h3>
+                        <span className={`${styles.pill} ${styles.pillBlue}`}>{plans.length} {tr("plans")}</span>
+                    </div>
+                    <div className={styles.tableWrap}>
+                        <table className={styles.table}>
+                            <thead>
+                                <tr>
+                                    <th>{tr("Code")}</th>
+                                    <th>{tr("Name")}</th>
+                                    <th>{tr("Price")}</th>
+                                    <th>{tr("Period")}</th>
+                                    <th>{tr("Status")}</th>
+                                    <th>{tr("Actions")}</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {plans.map((plan) => (
+                                    <tr key={plan.id}>
+                                        <td><b>{plan.code}</b></td>
+                                        <td>{plan.name}</td>
+                                        <td>{plan.price_xaf.toLocaleString()} XAF</td>
+                                        <td>{plan.billing_period} · {plan.duration_days}d</td>
+                                        <td>
+                                            <span className={`${styles.pill} ${pillClass(plan.is_active ? "ACTIVE" : "DISABLED")}`}>{plan.is_active ? "ACTIVE" : "DISABLED"}</span>
+                                        </td>
+                                        <td>
+                                            <button className={`${styles.btn} ${styles.btnSmall}`} onClick={() => editPlan(plan)}>{tr("Edit")}</button>
+                                            {deletePlanId === plan.id ? (
+                                                <button
+                                                    className={`${styles.btn} ${styles.btnSmall} ${styles.btnDanger}`}
+                                                    disabled={Boolean(tenant)}
+                                                    onClick={async () => {
+                                                        await api.delete(`/platform/subscription-plans/${plan.id}`);
+                                                        setDeletePlanId(null);
+                                                        await load();
+                                                    }}
+                                                >
+                                                    {tr("Confirm")}
+                                                </button>
+                                            ) : (
+                                                <button className={`${styles.btn} ${styles.btnSmall} ${styles.btnDanger}`} onClick={() => setDeletePlanId(plan.id)}>{tr("Delete")}</button>
+                                            )}
+                                        </td>
+                                    </tr>
+                                ))}
+                            </tbody>
+                        </table>
+                    </div>
+                </section>
+            </div>
+
+            <div role="tabpanel" id="subscriptions-panel-policy" aria-labelledby="subscriptions-tab-policy" hidden={tab !== "policy"}>
+                <section className={styles.panel}>
+                    <div className={styles.panelHead}>
+                        <h3>{tr("Subscription policy")}</h3>
+                        <span className={`${styles.pill} ${styles.pillBlue}`}>{tr("Environment-controlled")}</span>
+                    </div>
+                    {policy ? (
+                        <div className={styles.featureList}>
+                            <div className={styles.feature}><div><b>{tr("Grace period")}</b><small>{policy.grace_days} {tr("days after expiry")}</small></div></div>
+                            <div className={styles.feature}><div><b>{tr("Reminder lead days")}</b><small>{policy.reminder_lead_days.join(", ") || tr("None")} {tr("days")}</small></div></div>
+                            <div className={styles.feature}><div><b>{tr("Reminders")}</b><small>{policy.reminders_enabled ? tr("Enabled") : tr("Disabled")} · {tr("every")} {policy.reminder_check_hours}h</small></div></div>
+                            <div className={styles.feature}><div><b>{tr("Support email")}</b><small>{policy.support_email}</small></div></div>
+                        </div>
+                    ) : (
+                        <div className={styles.empty}>{tr("The subscription policy could not be loaded.")}</div>
+                    )}
+                </section>
+            </div>
+        </div>
+    );
 }

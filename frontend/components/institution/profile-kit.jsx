@@ -370,7 +370,22 @@ export function SubscriptionSection({ data, loading, action }) {
     const locale = language === "FR" ? "fr-FR" : "en-GB";
     const date = (value) => (value ? new Date(value).toLocaleDateString(locale, { dateStyle: "medium" }) : null);
     const access = data?.access;
-    const plan = access?.plan_details;
+    // The institution's actual subscription (price paid, real length); falls back
+    // to the plan's catalogue values for servers that do not send details.
+    const details = data?.details;
+    const catalogue = access?.plan_details;
+    const plan = details || catalogue
+        ? {
+            name: details?.plan_name ?? catalogue?.name,
+            code: details?.plan_code ?? catalogue?.code,
+            billing_period: details?.billing_period ?? catalogue?.billing_period,
+            price_xaf: details?.price_xaf ?? catalogue?.price_xaf,
+            price_source: details?.price_source ?? "PLAN",
+            duration_days: details?.duration_days ?? catalogue?.duration_days,
+            plan_duration_days: details?.plan_duration_days ?? catalogue?.duration_days,
+            plan_price_xaf: details?.plan_price_xaf ?? catalogue?.price_xaf,
+        }
+        : null;
     const state = SUBSCRIPTION_STATES[access?.state] || SUBSCRIPTION_STATES.ACTIVE;
 
     let progress = null;
@@ -410,17 +425,44 @@ export function SubscriptionSection({ data, loading, action }) {
                                         <span className="text-xl font-bold text-slate-900">{plan.name}</span>
                                         {plan.code ? <span className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-xs text-slate-600">{plan.code}</span> : null}
                                     </div>
-                                    <div className="mt-1 text-sm text-slate-600">
-                                        {Number(plan.price_xaf || 0).toLocaleString(locale)} XAF
-                                        {plan.billing_period ? ` · ${tr(BILLING_LABELS[plan.billing_period] || plan.billing_period)}` : ""}
-                                        {plan.duration_days ? ` · ${plan.duration_days} ${tr("days")}` : ""}
-                                    </div>
                                 </div>
                                 <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-medium ring-1 ring-inset ${state.tone}`}>
                                     <span className="h-1.5 w-1.5 rounded-full bg-current" aria-hidden="true" />
                                     {tr(state.label)}
                                 </span>
                             </div>
+
+                            <dl className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                                <div className="rounded-lg bg-slate-50 px-4 py-3">
+                                    <dt className="text-xs font-medium uppercase tracking-wide text-slate-500">{tr("Price")}</dt>
+                                    <dd className="mt-1 text-lg font-bold text-slate-900">
+                                        {plan.price_xaf == null ? "—" : `${Number(plan.price_xaf).toLocaleString(locale)} XAF`}
+                                    </dd>
+                                    <dd className="text-xs text-slate-500">
+                                        {plan.price_source === "PAYMENT"
+                                            ? tr("Amount paid for this period")
+                                            : Number(plan.price_xaf) === 0 ? tr("Free: no payment required") : tr("Plan price, no payment recorded")}
+                                    </dd>
+                                </div>
+                                <div className="rounded-lg bg-slate-50 px-4 py-3">
+                                    <dt className="text-xs font-medium uppercase tracking-wide text-slate-500">{tr("Billing period")}</dt>
+                                    <dd className="mt-1 text-lg font-bold text-slate-900">
+                                        {plan.billing_period ? tr(BILLING_LABELS[plan.billing_period] || plan.billing_period) : "—"}
+                                    </dd>
+                                    <dd className="text-xs text-slate-500">{tr("Renews per plan period")}</dd>
+                                </div>
+                                <div className="rounded-lg bg-slate-50 px-4 py-3">
+                                    <dt className="text-xs font-medium uppercase tracking-wide text-slate-500">{tr("Subscription length")}</dt>
+                                    <dd className="mt-1 text-lg font-bold text-slate-900">
+                                        {plan.duration_days == null ? "—" : `${Number(plan.duration_days).toLocaleString(locale)} ${tr("days")}`}
+                                    </dd>
+                                    <dd className="text-xs text-slate-500">
+                                        {plan.plan_duration_days && plan.plan_duration_days !== plan.duration_days
+                                            ? `${tr("Plan length")}: ${plan.plan_duration_days} ${tr("days")}`
+                                            : tr("From start date to expiry")}
+                                    </dd>
+                                </div>
+                            </dl>
 
                             {progress !== null ? (
                                 <div>

@@ -2843,5 +2843,22 @@
   "institution.subscription-the-current-period-has-ended": "The current period has ended.",
   "institution.subscription-started": "Started",
   "institution.subscription-access-ends": "Access ends",
-  "institution.subscription-adjust-in-subscriptions": "Adjust in Subscriptions"
+  "institution.subscription-adjust-in-subscriptions": "Adjust in Subscriptions",
+  "common.pagination-pagination": "Pagination",
+  "common.pagination-rows-per-page": "Rows per page",
+  "common.pagination-of": "of",
+  "common.pagination-previous-page": "Previous page",
+  "common.pagination-next-page": "Next page",
+  "subscription.tabs-new-plan": "New plan",
+  "subscription.tabs-the-subscription-policy-could-not-be-loaded": "The subscription policy could not be loaded.",
+  "subscription.tabs-every": "every",
+  "subscription.tabs-plans": "plans",
+  "subscription.tabs-records": "records",
+  "institution.subscription-amount-paid-for-this-period": "Amount paid for this period",
+  "institution.subscription-free-no-payment-required": "Free: no payment required",
+  "institution.subscription-plan-price-no-payment-recorded": "Plan price, no payment recorded",
+  "institution.subscription-renews-per-plan-period": "Renews per plan period",
+  "institution.subscription-subscription-length": "Subscription length",
+  "institution.subscription-plan-length": "Plan length",
+  "institution.subscription-from-start-date-to-expiry": "From start date to expiry"
 }

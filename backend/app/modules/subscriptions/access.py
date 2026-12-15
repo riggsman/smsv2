@@ -196,3 +196,47 @@ async def ensure_subscription_allowed(
             },
         },
     )
+
+
+async def subscription_details(
+    db: AsyncSession, subscription: Optional[TenantSubscription]
+) -> Optional[dict[str, Any]]:
+    """What this institution actually has, as opposed to the plan's catalogue values.
+
+    price_xaf: the amount of the payment that last renewed the subscription, or the
+    plan price when no payment is recorded (assigned plans, legacy subscriptions).
+    duration_days: the real length of the current period, start to expiry, which
+    differs from the plan when a platform administrator adjusted the dates or
+    renewals were stacked.
+    """
+    if subscription is None:
+        return None
+    from app.db.models.fees import Payment  # fees imports are heavy; only needed here
+
+    plan = await db.get(SubscriptionPlan, subscription.plan_id)
+    payment = await db.get(Payment, subscription.last_payment_id) if subscription.last_payment_id else None
+    paid = payment is not None and payment.status == "CONFIRMED"
+    starts_at = _aware(subscription.starts_at)
+    expires_at = _aware(subscription.expires_at)
+    return {
+        "subscription_id": subscription.id,
+        "status": subscription.status,
+        "plan_id": subscription.plan_id,
+        "plan_code": plan.code if plan else None,
+        "plan_name": plan.name if plan else None,
+        "billing_period": plan.billing_period if plan else None,
+        "price_xaf": payment.amount if paid else (plan.price_xaf if plan else None),
+        "price_source": "PAYMENT" if paid else "PLAN",
+        "plan_price_xaf": plan.price_xaf if plan else None,
+        "duration_days": max(0, round((expires_at - starts_at).total_seconds() / 86400)),
+        "plan_duration_days": plan.duration_days if plan else None,
+        "starts_at": _iso(starts_at),
+        "expires_at": _iso(expires_at),
+        "last_payment": {
+            "id": payment.id,
+            "amount": payment.amount,
+            "method": payment.method,
+            "status": payment.status,
+            "confirmed_at": _iso(payment.confirmed_at),
+        } if payment is not None else None,
+    }

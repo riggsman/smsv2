@@ -74,6 +74,8 @@ class SubscriptionCurrentResponse(BaseModel):
     expires_at: Optional[datetime] = None
     cancelled_at: Optional[datetime] = None
     last_payment_id: Optional[int] = None
+    # The institution's actual subscription: price paid, billing period, real length.
+    details: Optional[dict[str, Any]] = None
 
 
 class SubscriptionCheckoutRequest(BaseModel):

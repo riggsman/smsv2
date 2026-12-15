@@ -13,7 +13,7 @@ from app.core.security import get_current_user
 from app.db.models.fees import Payment
 from app.db.models.identity import School
 from app.db.models.subscriptions import SubscriptionPlan, TenantSubscription
-from app.modules.subscriptions.access import RENEWAL_URL, get_subscription_access
+from app.modules.subscriptions.access import RENEWAL_URL, get_subscription_access, subscription_details
 from app.modules.branding.events import broadcast_institution_change
 from app.modules.platform_scope.scope import changed_fields, record_tenant_change
 from app.modules.subscriptions.payments import (
@@ -253,6 +253,7 @@ async def get_institution_subscription(
         "expires_at": subscription.expires_at if subscription else None,
         "cancelled_at": subscription.cancelled_at if subscription else None,
         "last_payment_id": subscription.last_payment_id if subscription else None,
+        "details": await subscription_details(db, subscription),
     }
 
 
