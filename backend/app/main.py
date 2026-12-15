@@ -46,6 +46,9 @@ from app.modules.branding.router import public_router as branding_public_router
 from app.modules.branding.storage import start_logo_sync, stop_logo_sync
 from app.modules.numbering.router import institution_router as numbering_institution_router
 from app.modules.numbering.router import platform_router as numbering_platform_router
+from app.modules.maintenance.router import router as maintenance_router
+from app.modules.platform_scope.router import router as platform_scope_router
+from app.modules.platform_scope.scope import enforce_platform_scope
 from app.modules.documents.router import public_router as documents_public_router
 from app.modules.documents.router import router as documents_router
 from app.modules.academics import router as academics_router
@@ -110,6 +113,8 @@ def create_app() -> FastAPI:
         openapi_url="/api/openapi.json" if settings.DOCS_ENABLED else None,
         redoc_url="/api/redoc" if settings.DOCS_ENABLED else None,
         lifespan=lifespan,
+        # Platform admins: tenant changes need the tenant selected, platform-wide changes need none.
+        dependencies=[Depends(enforce_platform_scope)],
     )
 
     # Rate limiting
@@ -231,6 +236,8 @@ def create_app() -> FastAPI:
     app.include_router(branding_institution_router, prefix="/api/v1/institution", tags=["Branding"])
     app.include_router(numbering_institution_router, prefix="/api/v1/institution", tags=["Numbering"])
     app.include_router(numbering_platform_router, prefix="/api/v1/platform", tags=["Numbering"])
+    app.include_router(maintenance_router, prefix="/api/v1/maintenance", tags=["Maintenance"])
+    app.include_router(platform_scope_router, prefix="/api/v1/platform", tags=["Platform Scope"])
     app.include_router(timetable_router, prefix="/api/v1/timetable", tags=["Timetable"])
     app.include_router(reports_router, prefix="/api/v1/reports", tags=["Reports"])
     app.include_router(university_router, prefix="/api/v1/university", tags=["University"])

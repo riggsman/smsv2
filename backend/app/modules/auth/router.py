@@ -33,6 +33,7 @@ from app.schemas.auth import (
 from app.modules.access.service import evaluate_effective_access
 from app.modules.subscriptions.access import ensure_subscription_allowed
 from app.modules.schools.codes import generate_institution_code
+from app.modules.maintenance.service import refuse_during_maintenance
 
 router = APIRouter()
 
@@ -162,6 +163,7 @@ async def _ensure_institution_active(db: AsyncSession, user: User, language: str
 @router.post("/register", response_model=TokenResponse, status_code=201, tags=["Auth"])
 async def register(payload: RegisterRequest, db: AsyncSession = Depends(get_db)):
     """Create a school and its first administrator, optionally via invitation."""
+    await refuse_during_maintenance(db)
     invitation: SchoolInvitation | None = None
     if payload.invitation_token:
         invitation = await db.scalar(
@@ -340,6 +342,7 @@ async def login(payload: LoginRequest, db: AsyncSession = Depends(get_db)):
         raise HTTPException(status_code=401, detail="Invalid phone/email or password")
     if user.status != "ACTIVE":
         raise HTTPException(status_code=403, detail="Account not active")
+    await refuse_during_maintenance(db, user.user_type, user.role)
     if payload.language in ("FR", "EN") and user.language != payload.language:
         user.language = payload.language
         await db.commit()
@@ -381,6 +384,7 @@ async def refresh(refresh_token: RefreshTokenRequest, db: AsyncSession = Depends
 
     if user is None or user.status != "ACTIVE":
         raise HTTPException(status_code=401, detail="User not found or inactive")
+    await refuse_during_maintenance(db, user.user_type, user.role)
     await _ensure_institution_active(db, user, user.language)
     if user.user_type == "TENANT" and user.school_id is not None:
         await ensure_subscription_allowed(db, user.school_id, language=user.language)

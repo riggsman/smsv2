@@ -32,6 +32,7 @@ export const navItems = [
 export const platformNavItems = [
     { key: "platform-dashboard", label: "Dashboard", href: "/dashboard", icon: LayoutDashboard, feature: "platform_administration", group: "PLATFORM OVERVIEW" },
     { key: "platform-schools", label: "Institutions / Tenants", href: "/platform/schools", icon: Building2, feature: "platform_administration", group: "TENANT OPERATIONS" },
+    { key: "platform-features", label: "Features", href: "/platform/features", icon: Layers, feature: "platform_administration", group: "TENANT OPERATIONS" },
     { key: "platform-timetables", label: "Timetables", href: "/platform/timetables", icon: Calendar, feature: "platform_administration", group: "TENANT OPERATIONS" },
     { key: "platform-invitations", label: "Invitations", href: "/platform/invitations", icon: MailPlus, feature: "platform_administration", group: "TENANT OPERATIONS" },
     { key: "platform-academic-calendar", label: "Academic Calendar", href: "/platform/academic-calendar", icon: Calendar, feature: "platform_administration", group: "TENANT OPERATIONS" },

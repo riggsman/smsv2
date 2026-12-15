@@ -1,193 +1,338 @@
-import { jsx as _jsx, jsxs as _jsxs } from "react/jsx-runtime";
-import { tx } from "@/lib/i18n/translate";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { ArrowLeft } from "lucide-react";
-import { api } from "@/lib/api/client";
-import { Badge } from "@/components/ui/badge";
+import { ArrowLeft, Download, Upload } from "lucide-react";
+import { api, apiUrl } from "@/lib/api/client";
+import { useI18n } from "@/components/providers/i18n-provider";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { LogoUploader } from "@/components/branding/logo-uploader";
-import { apiUrl } from "@/lib/api/client";
 import { InstitutionNumberingCard } from "@/components/numbering/platform-numbering";
-const EMPTY = {
-    name: "",
-    section: "FR",
-    city: "",
-    phone: "",
-    status: "ACTIVE",
-    institution_type_id: "",
-    code: "",
-    email: "",
-    address: "",
-    motto: "",
-    language: "FR",
-    timezone: "Africa/Douala",
-};
+import { TenantChangeGuard } from "@/components/layout/tenant-scope";
+import { useInstitutionChanged } from "@/lib/institution-live";
+import {
+    EMPTY_PROFILE,
+    Field,
+    Notice,
+    ProfileFields,
+    ProfileHeader,
+    ProfileSection,
+    ProfileSkeleton,
+    SaveBar,
+    SideCard,
+    SubscriptionSection,
+    Toggle,
+    inputClass,
+    profileForm,
+    profilePayload,
+    sameForm,
+} from "@/components/institution/profile-kit";
+
+const FORM_ID = "platform-institution-form";
+const STATUSES = ["ACTIVE", "INACTIVE", "SUSPENDED", "CLOSED"];
+
+const toForm = (data) => ({
+    ...profileForm(data),
+    status: data.status || "ACTIVE",
+    institution_type_id: data.institution_type_id ? String(data.institution_type_id) : "",
+});
+
 export default function PlatformInstitutionDetailPage() {
+    const { tr } = useI18n();
     const params = useParams();
+    const schoolId = params?.id;
     const [institution, setInstitution] = useState(null);
     const [logo, setLogo] = useState(null);
-    const loadLogo = (schoolId) => api.get(`/branding/schools/${schoolId}`).then(setLogo).catch(() => setLogo(null));
-    useEffect(() => {
-        if (params?.id)
-            loadLogo(params.id);
-    }, [params?.id]);
     const [types, setTypes] = useState([]);
-    const [form, setForm] = useState(EMPTY);
+    const [form, setForm] = useState({ ...EMPTY_PROFILE, status: "ACTIVE", institution_type_id: "" });
+    const [saved, setSaved] = useState(form);
     const [loading, setLoading] = useState(true);
     const [saving, setSaving] = useState(false);
     const [error, setError] = useState(null);
     const [message, setMessage] = useState(null);
     const [notesFeature, setNotesFeature] = useState(null);
     const [notesSaving, setNotesSaving] = useState(false);
-    const [templateUploading, setTemplateUploading] = useState(false);
+    const [templateBusy, setTemplateBusy] = useState(false);
     const [templateSummary, setTemplateSummary] = useState(null);
+    const [subscription, setSubscription] = useState(null);
+    const [subscriptionLoading, setSubscriptionLoading] = useState(true);
     const fileInputRef = useRef(null);
-    const applyInstitution = (data) => {
+    const dirty = !sameForm(form, saved);
+    const dirtyRef = useRef(dirty);
+    dirtyRef.current = dirty;
+
+    const apply = (data) => {
         setInstitution(data);
-        setForm({
-            name: data.name,
-            section: data.section,
-            city: data.city || "",
-            phone: data.phone || "",
-            status: data.status,
-            institution_type_id: data.institution_type_id
-                ? String(data.institution_type_id)
-                : "",
-            code: data.code || "",
-            email: data.email || "",
-            address: data.address || "",
-            motto: data.motto || "",
-            language: data.language,
-            timezone: data.timezone,
-        });
+        const next = toForm(data);
+        setForm(next);
+        setSaved(next);
     };
-    const load = async () => {
-        setLoading(true);
-        setError(null);
+
+    const loadLogo = useCallback(() => {
+        if (!schoolId)
+            return;
+        api.get(`/branding/schools/${schoolId}`).then(setLogo).catch(() => setLogo(null));
+    }, [schoolId]);
+
+    const load = useCallback(async ({ quiet = false } = {}) => {
+        if (!schoolId)
+            return;
+        if (!quiet)
+            setLoading(true);
         try {
             const [institutionData, typeData, notesData] = await Promise.all([
-                api.get(`/platform/institutions/${params.id}`),
+                api.get(`/platform/institutions/${schoolId}`),
                 api.get("/platform/institution-types"),
-                api.get(`/platform/institutions/${params.id}/features/teacher_notes`),
+                api.get(`/platform/institutions/${schoolId}/features/teacher_notes`).catch(() => null),
             ]);
-            applyInstitution(institutionData);
+            // Changed elsewhere (by the institution or another tab): keep any edit in progress.
+            if (quiet && dirtyRef.current)
+                setInstitution(institutionData);
+            else
+                apply(institutionData);
             setTypes(typeData);
             setNotesFeature(notesData);
+            setError(null);
         }
         catch (e) {
-            setError(e.message || "Unable to load institution");
+            if (!quiet)
+                setError(e.message || tr("Unable to load institution"));
         }
         finally {
-            setLoading(false);
+            if (!quiet)
+                setLoading(false);
         }
-    };
+    }, [schoolId, tr]);
+
+    const loadSubscription = useCallback(() => {
+        if (!schoolId)
+            return;
+        api.get(`/platform/institutions/${schoolId}/subscription`)
+            .then(setSubscription)
+            .catch(() => setSubscription(null))
+            .finally(() => setSubscriptionLoading(false));
+    }, [schoolId]);
+
     useEffect(() => {
         load();
-    }, [params.id]);
-    const update = (field, value) => {
-        setForm((current) => ({ ...current, [field]: value }));
-    };
+        loadLogo();
+        loadSubscription();
+    }, [load, loadLogo, loadSubscription]);
+
+    useInstitutionChanged(schoolId, () => {
+        load({ quiet: true });
+        loadLogo();
+        loadSubscription();
+    });
+
+    const update = (field, value) => setForm((current) => ({ ...current, [field]: value }));
+
     const save = async (event) => {
         event.preventDefault();
         setSaving(true);
         setError(null);
         setMessage(null);
         try {
-            const updated = await api.patch(`/platform/institutions/${params.id}`, {
-                name: form.name,
-                section: form.section,
-                city: form.city || null,
-                phone: form.phone || null,
+            const updated = await api.patch(`/platform/institutions/${schoolId}`, {
+                ...profilePayload(form),
                 status: form.status,
-                institution_type_id: form.institution_type_id
-                    ? Number(form.institution_type_id)
-                    : null,
-                code: form.code || null,
-                email: form.email || null,
-                address: form.address || null,
-                motto: form.motto || null,
-                language: form.language,
-                timezone: form.timezone,
+                institution_type_id: form.institution_type_id ? Number(form.institution_type_id) : null,
             });
-            applyInstitution(updated);
-            setMessage(tx("platform.institution-saved"));
+            apply(updated);
+            setMessage(tr("Institution saved."));
         }
         catch (e) {
-            setError(e.message || "Unable to save institution");
+            setError(e.message || tr("Unable to save institution"));
         }
         finally {
             setSaving(false);
         }
     };
+
     const isUniversity = ["HIGHER_EDUCATION", "UNIVERSITY"].includes(institution?.institution_type_code || "");
+
     const setClassNotes = async (enabled) => {
         setNotesSaving(true);
         setError(null);
         setMessage(null);
         try {
-            const updated = await api.put(`/platform/institutions/${params.id}/features/teacher_notes`, { enabled });
-            setNotesFeature(updated);
-            setMessage(enabled
-                ? "Class notes are enabled for this institution."
-                : "Class notes are disabled for this institution.");
+            setNotesFeature(await api.put(`/platform/institutions/${schoolId}/features/teacher_notes`, { enabled }));
+            setMessage(enabled ? tr("Class notes are enabled for this institution.") : tr("Class notes are disabled for this institution."));
         }
         catch (e) {
-            setError(e.message || "Unable to update class notes");
+            setError(e.message || tr("Unable to update class notes"));
         }
         finally {
             setNotesSaving(false);
         }
     };
+
     const downloadTemplate = async () => {
-        if (!institution)
-            return;
         try {
-            await api.download(`/curriculum/template?school_id=${institution.id}`, isUniversity ? "university_course_template.xlsx" : "gce_course_import_template.xlsx");
-            setError(null);
+            await api.download(`/curriculum/template?school_id=${schoolId}`, isUniversity ? "university_course_template.xlsx" : "gce_course_import_template.xlsx");
         }
         catch (e) {
-            setError(e.message || "Unable to download template");
+            setError(e.message || tr("Unable to download template"));
         }
     };
+
     const uploadTemplate = async (event) => {
-        if (!institution)
-            return;
         const file = event.target.files?.[0];
         if (!file)
             return;
-        setTemplateUploading(true);
+        setTemplateBusy(true);
+        setTemplateSummary(null);
         try {
-            const form = new FormData();
-            form.append("file", file);
-            const result = await api.upload(`/curriculum/upload?school_id=${institution.id}`, form);
-            setTemplateSummary(`Courses: ${result.courses_created} created / ${result.courses_updated} updated · ` +
-                `Subjects: ${result.subjects_created} created / ${result.subjects_updated} updated · ` +
-                `Offerings: ${result.offerings_created} created / ${result.offerings_updated} updated · ` +
-                `Skipped: ${result.skipped_rows}`);
+            const body = new FormData();
+            body.append("file", file);
+            const result = await api.upload(`/curriculum/upload?school_id=${schoolId}`, body);
+            setTemplateSummary([
+                `${tr("Courses")}: ${result.courses_created} / ${result.courses_updated}`,
+                `${tr("Subjects")}: ${result.subjects_created} / ${result.subjects_updated}`,
+                `${tr("Offerings")}: ${result.offerings_created} / ${result.offerings_updated}`,
+                `${tr("Skipped rows")}: ${result.skipped_rows}`,
+            ]);
             setError(null);
         }
         catch (e) {
-            setError(e.message || "Unable to upload template");
+            setError(e.message || tr("Unable to upload template"));
         }
         finally {
-            setTemplateUploading(false);
+            setTemplateBusy(false);
             event.target.value = "";
         }
     };
-    if (loading) {
-        return _jsx("p", { className: "text-sm text-gray-500", children: tx("common.loading") });
-    }
-    if (!institution) {
-        return _jsx("p", { className: "text-sm text-red-600", children: error || "Institution not found" });
-    }
-    return (_jsxs("div", { className: "space-y-6", children: [_jsxs("div", { children: [_jsxs(Link, { href: "/platform/schools", className: "mb-3 inline-flex items-center gap-1 text-sm text-blue-600 hover:text-blue-500", children: [_jsx(ArrowLeft, { className: "h-4 w-4" }), tx("navigation.back-to-institutions")] }), _jsxs("div", { className: "flex flex-wrap items-center gap-2", children: [_jsx("h1", { className: "text-2xl font-bold", children: institution.name }), _jsx(Badge, { variant: institution.status === "ACTIVE" ? "default" : "secondary", children: institution.status }), institution.institution_type_code && (_jsx(Badge, { variant: "outline", children: institution.institution_type_code }))] }), _jsx("p", { className: "text-gray-600", children: tx("platform.institution-profile-location-and-type") })] }), error && _jsx("p", { className: "text-sm text-red-600", children: error }), message && _jsx("p", { className: "text-sm text-green-600", children: message }), _jsxs(Card, { children: [_jsx(CardHeader, { children: _jsx(CardTitle, { className: "text-base", children: tx("platform.institution-profile") }) }), _jsx(CardContent, { children: _jsxs("form", { onSubmit: save, className: "space-y-6", children: [_jsxs("div", { className: "grid gap-4 md:grid-cols-2", children: [_jsxs("div", { className: "space-y-2", children: [_jsx(Label, { htmlFor: "name", children: tx("common.name") }), _jsx(Input, { id: "name", value: form.name, onChange: (event) => update("name", event.target.value), required: true })] }), _jsxs("div", { className: "space-y-2", children: [_jsx(Label, { htmlFor: "type", children: tx("common.type") }), _jsxs("select", { id: "type", value: form.institution_type_id, onChange: (event) => update("institution_type_id", event.target.value), className: "flex h-10 w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500", children: [_jsx("option", { value: "", children: tx("common.not-set") }), types.map((type) => (_jsxs("option", { value: type.id, children: [type.name, type.status !== "ACTIVE" ? " (inactive)" : ""] }, type.id)))] })] }), _jsxs("div", { className: "space-y-2", children: [_jsx(Label, { htmlFor: "code", children: tx("common.code") }), _jsx(Input, { id: "code", value: form.code, onChange: (event) => update("code", event.target.value) })] }), _jsxs("div", { className: "space-y-2", children: [_jsx(Label, { htmlFor: "status", children: tx("common.status") }), _jsxs("select", { id: "status", value: form.status, onChange: (event) => update("status", event.target.value), className: "flex h-10 w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500", children: [_jsx("option", { value: "ACTIVE", children: "ACTIVE" }), _jsx("option", { value: "INACTIVE", children: "INACTIVE" }), _jsx("option", { value: "SUSPENDED", children: "SUSPENDED" }), _jsx("option", { value: "CLOSED", children: "CLOSED" })] })] }), _jsxs("div", { className: "space-y-2", children: [_jsx(Label, { htmlFor: "section", children: tx("common.section") }), _jsxs("select", { id: "section", value: form.section, onChange: (event) => update("section", event.target.value), className: "flex h-10 w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500", children: [_jsx("option", { value: "FR", children: "Francophone" }), _jsx("option", { value: "EN", children: "Anglophone" }), _jsx("option", { value: "BILINGUAL", children: "Bilingual" })] })] }), _jsxs("div", { className: "space-y-2", children: [_jsx(Label, { htmlFor: "city", children: tx("common.city") }), _jsx(Input, { id: "city", value: form.city, onChange: (event) => update("city", event.target.value) })] }), _jsxs("div", { className: "space-y-2", children: [_jsx(Label, { htmlFor: "phone", children: tx("common.phone") }), _jsx(Input, { id: "phone", value: form.phone, onChange: (event) => update("phone", event.target.value) })] }), _jsxs("div", { className: "space-y-2", children: [_jsx(Label, { htmlFor: "email", children: "Email" }), _jsx(Input, { id: "email", type: "email", value: form.email, onChange: (event) => update("email", event.target.value) })] }), _jsxs("div", { className: "space-y-2 md:col-span-2", children: [_jsx(Label, { htmlFor: "address", children: tx("common.address") }), _jsx(Input, { id: "address", value: form.address, onChange: (event) => update("address", event.target.value) })] }), _jsxs("div", { className: "space-y-2 md:col-span-2", children: [_jsx(Label, { htmlFor: "motto", children: tx("common.motto") }), _jsx(Input, { id: "motto", value: form.motto, onChange: (event) => update("motto", event.target.value) })] }), _jsxs("div", { className: "space-y-2", children: [_jsx(Label, { htmlFor: "language", children: tx("common.language") }), _jsxs("select", { id: "language", value: form.language, onChange: (event) => update("language", event.target.value), className: "flex h-10 w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500", children: [_jsx("option", { value: "FR", children: "Français" }), _jsx("option", { value: "EN", children: "English" })] })] }), _jsxs("div", { className: "space-y-2", children: [_jsx(Label, { htmlFor: "timezone", children: tx("platform.timezone") }), _jsx(Input, { id: "timezone", value: form.timezone, onChange: (event) => update("timezone", event.target.value) })] })] }), _jsxs("div", { className: "flex items-center justify-between border-t pt-4", children: [_jsxs("p", { className: "text-sm text-gray-500", children: [institution.membership_count, " ", tx("common.active-members")] }), _jsx(Button, { type: "submit", disabled: saving, children: saving
-                                                ? tx("common.saving")
-                                                : tx("common.save") })] })] }) })] }), _jsxs(Card, { children: [_jsx(CardHeader, { children: _jsx(CardTitle, { className: "text-base", children: tx("common.institution-logo") }) }), _jsx(CardContent, { children: _jsx(LogoUploader, { uploadPath: `/platform/branding/schools/${params?.id}/logo`, removePath: `/platform/branding/schools/${params?.id}/logo`, currentUrl: apiUrl(logo?.logo_url), hasOwnLogo: Boolean(logo?.has_own_logo), fallbackNote: tx("common.platform-logo-shown-until-the-institution-uploads-its-own"), onChanged: () => loadLogo(params?.id) }) })] }), _jsx(InstitutionNumberingCard, { schoolId: params?.id }), _jsxs(Card, { children: [_jsx(CardHeader, { children: _jsx(CardTitle, { className: "text-base", children: "Class notes" }) }), _jsxs(CardContent, { children: [_jsx("p", { className: "text-sm text-gray-600", children: notesFeature?.university_default ? "University institutions have class notes enabled unless you turn them off here." : "This institution cannot upload class notes until a platform administrator enables them." }), _jsxs("label", { className: "mt-3 flex items-center gap-2 text-sm", children: [_jsx("input", { type: "checkbox", checked: Boolean(notesFeature?.enabled), disabled: notesSaving || !notesFeature, onChange: (event) => setClassNotes(event.target.checked) }), _jsx("span", { children: notesFeature?.enabled ? "Enabled for this institution" : "Not enabled for this institution" })] })] })] }), _jsxs(Card, { children: [_jsxs(CardHeader, { children: [_jsx(CardTitle, { className: "text-base", children: tx("academic.courses-subjects") }), _jsx("p", { className: "text-sm text-gray-600", children: isUniversity
-                                    ? tx("academic.standard-university-structure-for-this-institution")
-                                    : tx("academic.gce-template-with-2nd-cycle-course-offerings") }), templateSummary && _jsx("p", { className: "mt-2 text-sm text-green-700", children: templateSummary })] }), _jsx(CardContent, { children: _jsxs("div", { className: "flex flex-wrap gap-2", children: [_jsx(Button, { variant: "outline", onClick: downloadTemplate, children: tx("common.download-template") }), _jsx("input", { ref: fileInputRef, type: "file", accept: ".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", className: "hidden", onChange: uploadTemplate }), _jsx(Button, { variant: "outline", onClick: () => fileInputRef.current?.click(), disabled: templateUploading, children: templateUploading ? "..." : tx("common.upload-template") })] }) })] })] }));
+
+    const back = (
+        <Link href="/platform/schools" className="inline-flex items-center gap-1 text-sm font-medium text-indigo-600 hover:text-indigo-500">
+            <ArrowLeft className="h-4 w-4" aria-hidden="true" /> {tr("Back to institutions")}
+        </Link>
+    );
+
+    if (loading)
+        return <ProfileSkeleton />;
+    if (!institution)
+        return <div className="space-y-4">{back}<Notice>{error || tr("Institution not found")}</Notice></div>;
+
+    return (
+        <div className="mx-auto max-w-6xl space-y-6 pb-8">
+            <ProfileHeader
+                institution={institution}
+                logoUrl={apiUrl(logo?.logo_url)}
+                back={back}
+                eyebrow={`${tr("Institution")} #${institution.id}`}
+            />
+
+            <Notice>{error}</Notice>
+            <Notice tone="success">{message}</Notice>
+
+            {/* Everything below changes this institution, so it is editable only
+                while the platform administrator works in its scope. */}
+            <TenantChangeGuard schoolId={institution.id} schoolName={institution.name}>
+                <div className="space-y-6">
+                    <div className="grid gap-6 lg:grid-cols-3">
+                        <form id={FORM_ID} onSubmit={save} className="space-y-6 lg:col-span-2">
+                            <ProfileSection
+                                title={tr("Administration")}
+                                description={tr("Set by the platform: the institution cannot change these.")}
+                            >
+                                <Field label={tr("Type")} htmlFor="platform-type">
+                                    <select id="platform-type" className={inputClass} value={form.institution_type_id} onChange={(e) => update("institution_type_id", e.target.value)}>
+                                        <option value="">{tr("Not set")}</option>
+                                        {types.map((type) => (
+                                            <option key={type.id} value={type.id}>
+                                                {type.name}{type.status !== "ACTIVE" ? ` (${tr("inactive")})` : ""}
+                                            </option>
+                                        ))}
+                                    </select>
+                                </Field>
+                                <Field label={tr("Status")} htmlFor="platform-status" hint={tr("Members of an institution that is not active cannot sign in.")}>
+                                    <select id="platform-status" className={inputClass} value={form.status} onChange={(e) => update("status", e.target.value)}>
+                                        {STATUSES.map((status) => (
+                                            <option key={status} value={status}>{tr(status.charAt(0) + status.slice(1).toLowerCase())}</option>
+                                        ))}
+                                    </select>
+                                </Field>
+                            </ProfileSection>
+                            <ProfileFields form={form} update={update} />
+                        </form>
+
+                        <aside className="space-y-6">
+                            <SideCard title={tr("Logo")} description={tr("Shown in the institution's app and printed on its documents.")}>
+                                <LogoUploader
+                                    uploadPath={`/platform/branding/schools/${schoolId}/logo`}
+                                    removePath={`/platform/branding/schools/${schoolId}/logo`}
+                                    currentUrl={apiUrl(logo?.logo_url)}
+                                    hasOwnLogo={Boolean(logo?.has_own_logo)}
+                                    fallbackNote={tr("The platform logo is shown until the institution uploads its own.")}
+                                    onChanged={loadLogo}
+                                />
+                            </SideCard>
+
+                            <SideCard
+                                title={tr("Class notes")}
+                                description={notesFeature?.university_default
+                                    ? tr("University institutions have class notes enabled unless you turn them off here.")
+                                    : tr("Teachers cannot upload class notes until this is turned on.")}
+                            >
+                                <div className="flex items-center justify-between gap-3">
+                                    <span className="text-sm font-medium text-slate-700">
+                                        {notesFeature?.enabled ? tr("Enabled") : tr("Disabled")}
+                                    </span>
+                                    <Toggle
+                                        checked={Boolean(notesFeature?.enabled)}
+                                        disabled={notesSaving || !notesFeature}
+                                        onChange={setClassNotes}
+                                        label={tr("Class notes")}
+                                    />
+                                </div>
+                            </SideCard>
+
+                            <SideCard
+                                title={tr("Courses & subjects")}
+                                description={isUniversity
+                                    ? tr("Standard university structure for this institution.")
+                                    : tr("GCE template with 2nd cycle course offerings.")}
+                            >
+                                <div className="flex flex-wrap gap-2">
+                                    <Button type="button" variant="outline" size="sm" onClick={downloadTemplate}>
+                                        <Download className="mr-1.5 h-4 w-4" aria-hidden="true" /> {tr("Download template")}
+                                    </Button>
+                                    <Button type="button" variant="outline" size="sm" disabled={templateBusy} onClick={() => fileInputRef.current?.click()}>
+                                        <Upload className="mr-1.5 h-4 w-4" aria-hidden="true" /> {templateBusy ? tr("Uploading…") : tr("Upload template")}
+                                    </Button>
+                                    <input
+                                        ref={fileInputRef}
+                                        type="file"
+                                        accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+                                        className="hidden"
+                                        onChange={uploadTemplate}
+                                    />
+                                </div>
+                                {templateSummary ? (
+                                    <ul className="mt-3 space-y-1 rounded-md bg-emerald-50 px-3 py-2 text-xs text-emerald-800">
+                                        {templateSummary.map((line) => <li key={line}>{line}</li>)}
+                                        <li className="text-emerald-700/80">{tr("created / updated")}</li>
+                                    </ul>
+                                ) : null}
+                            </SideCard>
+                        </aside>
+                    </div>
+
+                    <SubscriptionSection
+                        data={subscription}
+                        loading={subscriptionLoading}
+                        action={(
+                            <Link href="/platform/subscriptions" className="inline-flex items-center rounded-md border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700 shadow-sm hover:bg-slate-50">
+                                {tr("Adjust in Subscriptions")}
+                            </Link>
+                        )}
+                    />
+
+                    <InstitutionNumberingCard schoolId={schoolId} />
+
+                    <SaveBar dirty={dirty} saving={saving} formId={FORM_ID} onDiscard={() => setForm(saved)} />
+                </div>
+            </TenantChangeGuard>
+        </div>
+    );
 }

@@ -6,10 +6,12 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.modules.branding.events import broadcast_institution_change
 from app.core.database import get_db
 from app.core.security import get_current_user
 from app.core.tenant import get_tenant_context
 from app.db.models.identity import InstitutionMembership, InstitutionType, School, User
+from app.modules.platform_scope.scope import changed_fields, record_tenant_change
 from app.schemas.institutions import (
     InstitutionListResponse,
     InstitutionResponse,
@@ -282,9 +284,23 @@ async def update_institution(
         if existing:
             raise HTTPException(status_code=409, detail="Institution code already exists")
 
+    before = {field: getattr(school, field) for field in data}
     for field, value in data.items():
         setattr(school, field, value)
+    previous, new = changed_fields(before, data)
+    if new:
+        await record_tenant_change(
+            db,
+            actor_id=current_user["id"],
+            school_id=school.id,
+            action="PLATFORM_INSTITUTION_UPDATE",
+            entity_type="school",
+            entity_id=str(school.id),
+            previous=previous,
+            new=new,
+        )
     await db.commit()
+    await broadcast_institution_change(school.id)
     await db.refresh(school)
     return await serialize_institution(db, school)
 
@@ -328,6 +344,7 @@ async def update_institution_profile(
     for field, value in data.items():
         setattr(school, field, value)
     await db.commit()
+    await broadcast_institution_change(school.id)
     await db.refresh(school)
     return await serialize_institution(db, school)
 

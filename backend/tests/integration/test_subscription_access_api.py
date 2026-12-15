@@ -24,6 +24,7 @@ def _cleanup(school_id: int, plan_code: str | None = None) -> None:
     with engine.begin() as conn:
         statements = [
             "DELETE FROM notification_logs WHERE school_id = :s",
+            "DELETE FROM authorization_audit_logs WHERE school_id = :s",
             "DELETE FROM subscription_reminder_logs WHERE school_id = :s",
             "DELETE FROM notification_templates WHERE school_id = :s",
             "DELETE FROM notification_settings WHERE school_id = :s",
@@ -222,9 +223,15 @@ def test_subscription_payment_confirmation_and_soft_download_block(client, monke
         payment_id = checkout.json()["payment_id"]
 
         platform_headers = _platform_headers(client)
-        confirmed = client.post(
+        unscoped = client.post(
             f"/api/v1/platform/subscriptions/payments/{payment_id}/confirm",
             headers=platform_headers,
+        )
+        assert unscoped.status_code == 409
+        assert unscoped.json()["error"]["code"] == "TENANT_SCOPE_REQUIRED"
+        confirmed = client.post(
+            f"/api/v1/platform/subscriptions/payments/{payment_id}/confirm",
+            headers={**platform_headers, "X-Tenant-Scope": str(school_id)},
         )
         assert confirmed.status_code == 200, confirmed.text
         assert confirmed.json()["status"] == "CONFIRMED"

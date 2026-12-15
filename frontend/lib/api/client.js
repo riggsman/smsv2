@@ -35,6 +35,17 @@ class ApiError extends Error {
         this.name = "ApiError";
     }
 }
+/** X-Tenant-Scope while a platform administrator works inside one tenant. */
+async function tenantScopeHeaders() {
+    const { scopeHeaders } = await import("@/lib/platform-scope");
+    return scopeHeaders();
+}
+async function noteMaintenance(status, body) {
+    if (status !== 503 || body?.error?.code !== "MAINTENANCE_MODE")
+        return;
+    const { reportMaintenance } = await import("@/lib/maintenance");
+    reportMaintenance(toMessage(body.error?.message));
+}
 async function request(input, init) {
     const { accessToken } = (await import("@/lib/store/auth")).useAuthStore.getState();
     const headers = init?.body instanceof FormData
@@ -46,12 +57,14 @@ async function request(input, init) {
     if (accessToken) {
         headers["Authorization"] = `Bearer ${accessToken}`;
     }
+    Object.assign(headers, await tenantScopeHeaders(), init?.headers || {});
     const res = await fetch(`${API_URL}${input.toString().replace(API_URL, "")}`, {
         ...init,
         headers,
     });
     if (!res.ok) {
         const body = (await res.json().catch(() => null)) || {};
+        await noteMaintenance(res.status, body);
         const message = toMessage(body.error?.message) || toMessage(body.detail);
         throw new ApiError(res.status, body.error?.code || "REQUEST_FAILED", message || `Request failed with status ${res.status}`, body.error?.details ?? body.detail);
     }
@@ -65,9 +78,11 @@ async function fetchBlob(path, init) {
     const headers = { ...(init?.headers || {}) };
     if (accessToken)
         headers.Authorization = `Bearer ${accessToken}`;
+    Object.assign(headers, await tenantScopeHeaders(), init?.headers || {});
     const res = await fetch(`${API_URL}${path.toString().replace(API_URL, "")}`, { ...init, headers });
     if (!res.ok) {
         const body = (await res.json().catch(() => null)) || {};
+        await noteMaintenance(res.status, body);
         throw new Error(toMessage(body.error?.message) || toMessage(body.detail) || "Download failed");
     }
     return res.blob();

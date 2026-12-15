@@ -11,6 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.database import get_db
 from app.core.security import get_current_user
 from app.db.models.platform_settings import PlatformSetting
+from app.modules.maintenance.service import maintenance_state, on_settings_changed
 from app.schemas.platform_settings import (
     PlatformSettingResponse,
     PlatformSettingsResponse,
@@ -411,6 +412,7 @@ async def update_platform_settings(
                 detail=f"Invalid value for {key}: {exc}",
             )
 
+    previous = await maintenance_state(db, fresh=True)
     await _ensure_defaults(db)
     result = await db.execute(
         select(PlatformSetting).where(PlatformSetting.key.in_(normalized.keys()))
@@ -428,6 +430,7 @@ async def update_platform_settings(
         row.updated_at = now
 
     await db.commit()
+    await on_settings_changed(db, previous)
     return await _load_settings(db)
 
 
@@ -439,6 +442,7 @@ async def reset_platform_settings(
     """Reset global platform configuration to defaults. Role: platform SUPER_ADMIN."""
     _forbid_non_platform(current_user)
 
+    previous = await maintenance_state(db, fresh=True)
     await _ensure_defaults(db)
     result = await db.execute(select(PlatformSetting))
     rows = {row.key: row for row in result.scalars().all()}
@@ -455,4 +459,5 @@ async def reset_platform_settings(
         row.updated_at = now
 
     await db.commit()
+    await on_settings_changed(db, previous)
     return await _load_settings(db)

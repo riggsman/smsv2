@@ -520,8 +520,8 @@ const SECTIONS = [
                 key: "maintenance_mode",
                 label: { fr: "Mode maintenance", en: "Maintenance mode" },
                 description: {
-                    fr: "Restreindre temporairement l'accès des écoles pendant une intervention.",
-                    en: "Temporarily restrict tenant access during platform maintenance.",
+                    fr: "Seuls les administrateurs de la plateforme gardent l'accès. À l'activation, les administrateurs des établissements et les élèves sont prévenus par e-mail.",
+                    en: "Only platform administrators keep access. Turning it on emails every institution administrator and student.",
                 },
                 type: "toggle",
             },

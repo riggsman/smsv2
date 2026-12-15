@@ -135,10 +135,29 @@ async def get_school_logo(school_id: int, v: Optional[str] = Query(None), db: As
 # --- Shared update logic --------------------------------------------------------------
 
 
-async def set_school_logo(db: AsyncSession, school: School, data: Optional[bytes]) -> dict:
-    """Replace (or with None, remove) a school's logo, then notify its open sessions."""
+async def set_school_logo(
+    db: AsyncSession, school: School, data: Optional[bytes], platform_actor_id: Optional[int] = None
+) -> dict:
+    """Replace (or with None, remove) a school's logo, then notify its open sessions.
+
+    platform_actor_id: a platform administrator made the change; it is logged
+    against the school.
+    """
     previous = school.logo
     school.logo = await storage.save_logo(f"schools/{school.id}", data) if data else None
+    if platform_actor_id is not None:
+        from app.modules.platform_scope.scope import record_tenant_change
+
+        await record_tenant_change(
+            db,
+            actor_id=platform_actor_id,
+            school_id=school.id,
+            action="PLATFORM_INSTITUTION_LOGO_UPDATE" if data else "PLATFORM_INSTITUTION_LOGO_REMOVE",
+            entity_type="school_logo",
+            entity_id=str(school.id),
+            previous={"has_logo": bool(previous)},
+            new={"has_logo": bool(school.logo)},
+        )
     await db.commit()
     if previous and previous != school.logo:
         await storage.delete_logo(previous)
@@ -194,7 +213,9 @@ async def upload_school_logo_as_platform(
     current_user: dict = Depends(get_current_user),
 ):
     _require_platform_admin(current_user)
-    return await set_school_logo(db, await _school(db, school_id), await _read_upload(file))
+    return await set_school_logo(
+        db, await _school(db, school_id), await _read_upload(file), platform_actor_id=int(current_user["id"])
+    )
 
 
 @platform_router.delete("/branding/schools/{school_id}/logo", tags=["Branding"])
@@ -202,7 +223,7 @@ async def remove_school_logo_as_platform(
     school_id: int, db: AsyncSession = Depends(get_db), current_user: dict = Depends(get_current_user)
 ):
     _require_platform_admin(current_user)
-    return await set_school_logo(db, await _school(db, school_id), None)
+    return await set_school_logo(db, await _school(db, school_id), None, platform_actor_id=int(current_user["id"]))
 
 
 # --- Institution administrators -------------------------------------------------------

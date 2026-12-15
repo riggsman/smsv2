@@ -29,6 +29,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.modules.branding.events import broadcast_institution_change
 from app.core.database import get_db
 from app.core.security import get_current_user
 from app.core.tenant import get_tenant_context
@@ -37,6 +38,7 @@ from app.db.models.identity import School
 from app.db.models.numbering import AcademicUnit, InstitutionCode, SchoolBranch
 from app.modules.access.academic_year import read_school_academic_year
 from app.modules.numbering import codes
+from app.modules.platform_scope.scope import record_tenant_change
 from app.modules.numbering.service import (
     ensure_institution_code,
     institution_is_university,
@@ -344,11 +346,24 @@ async def set_institution_code(
     if clash:
         raise HTTPException(status_code=409, detail=f"{code} is already used by another institution")
     row = await db.scalar(select(InstitutionCode).where(InstitutionCode.school_id == school.id))
+    previous = row.code if row is not None else None
     if row is None:
         db.add(InstitutionCode(school_id=school.id, code=code))
     else:
         row.code = code
+    if previous != code:
+        await record_tenant_change(
+            db,
+            actor_id=current_user["id"],
+            school_id=school.id,
+            action="PLATFORM_INSTITUTION_CODE_UPDATE",
+            entity_type="institution_code",
+            entity_id=str(school.id),
+            previous={"institution_code": previous},
+            new={"institution_code": code},
+        )
     await db.commit()
+    await broadcast_institution_change(school.id)
     return {"school_id": school.id, "institution_code": code}
 
 

@@ -69,6 +69,7 @@ function Dashboard() {
     const { role, name, student, performance } = useFamily();
     const part = useGreeting();
     const university = isUniversityInstitution(useAuthStore((state) => state.user?.institutionTypeCode));
+    const downloadsAllowed = useDownloadsAllowed();
     if (!student)
         return _jsx(NoStudent, {});
     const average = performance?.summary.overall_average_20 ?? null;

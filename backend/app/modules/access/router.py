@@ -547,6 +547,12 @@ async def list_platform_roles(
     }
 
 
+def _by_platform(row: AuthorizationAuditLog) -> bool:
+    """True for changes a platform administrator made to the institution."""
+    value = row.new_value if isinstance(row.new_value, dict) else {}
+    return bool(value.get("by_platform")) or row.action.startswith("PLATFORM_")
+
+
 # --- Platform: per-institution feature grant ----------------------------------
 
 
@@ -591,47 +597,15 @@ async def set_institution_feature_grant(
     feature = await db.scalar(select(Feature).where(Feature.code == feature_code))
     if feature is None:
         raise HTTPException(status_code=404, detail="Feature not found")
-    policy = await db.scalar(
-        select(PlatformFeaturePolicy).where(PlatformFeaturePolicy.feature_id == feature.id)
-    )
-    if policy is None or policy.global_mode == "DISABLED":
-        raise HTTPException(status_code=409, detail="Feature is not available on the platform")
-    if policy.global_mode == "FORCED_ON" and not payload.enabled:
-        raise HTTPException(status_code=409, detail="Feature is forced on by the platform")
+    from app.modules.platform_scope.router import platform_set_tenant_feature
 
-    config = await db.scalar(
-        select(TenantFeatureConfig).where(
-            TenantFeatureConfig.school_id == school_id,
-            TenantFeatureConfig.feature_id == feature.id,
-        )
-    )
-    previous = {"enabled": config.enabled} if config is not None else None
-    if config is None:
-        config = TenantFeatureConfig(
-            school_id=school_id,
-            feature_id=feature.id,
-            enabled=payload.enabled,
-            configured_by=actor["id"],
-        )
-        db.add(config)
-    else:
-        config.enabled = payload.enabled
-        config.configured_by = actor["id"]
-    await db.flush()
-    await record_authorization_audit(
+    await platform_set_tenant_feature(
         db,
+        school_id=school_id,
+        feature=feature,
+        enabled=payload.enabled,
+        reason=payload.reason,
         actor_id=actor["id"],
-        action="PLATFORM_TENANT_FEATURE_UPDATE",
-        entity_type="tenant_feature_config",
-        entity_id=str(config.id),
-        school_id=school_id,
-        previous_value=previous,
-        new_value={"enabled": payload.enabled, "reason": payload.reason},
-    )
-    await invalidate_authorization_cache(
-        db,
-        school_id=school_id,
-        reason=f"platform grant for {feature.code} changed by user {actor['id']}",
     )
     await db.commit()
     grant = await describe_tenant_feature(db, school_id, feature.code)
@@ -1480,6 +1454,7 @@ async def _replace_membership_overrides(
     membership: InstitutionMembership,
     actor_id: int,
     payload: MembershipOverridesUpdateRequest,
+    by_platform: bool = False,
 ) -> dict[str, Any]:
     permissions = await _permissions_by_id(
         db, [item.permission_id for item in payload.overrides]
@@ -1541,6 +1516,7 @@ async def _replace_membership_overrides(
         school_id=membership.school_id,
         previous_value={"overrides": previous},
         new_value={
+            **({"by_platform": True} if by_platform else {}),
             "overrides": [
                 {
                     "permission_id": item.permission_id,
@@ -1585,6 +1561,7 @@ async def _replace_membership_scopes(
     membership: InstitutionMembership,
     actor_id: int,
     payload: MembershipScopesUpdateRequest,
+    by_platform: bool = False,
 ) -> dict[str, Any]:
     _validate_scope_items(payload.scopes)
     permissions = await _permissions_by_id(
@@ -1638,6 +1615,7 @@ async def _replace_membership_scopes(
         school_id=membership.school_id,
         previous_value={"scopes": previous},
         new_value={
+            **({"by_platform": True} if by_platform else {}),
             "scopes": [
                 {
                     "permission_id": item.permission_id,
@@ -2104,7 +2082,7 @@ async def update_platform_membership_overrides(
     _require_platform_admin(current_user)
     membership = await _platform_membership(db, membership_id)
     return await _replace_membership_overrides(
-        db, membership=membership, actor_id=current_user["id"], payload=payload
+        db, membership=membership, actor_id=current_user["id"], payload=payload, by_platform=True
     )
 
 
@@ -2144,7 +2122,7 @@ async def update_platform_membership_scopes(
     _require_platform_admin(current_user)
     membership = await _platform_membership(db, membership_id)
     return await _replace_membership_scopes(
-        db, membership=membership, actor_id=current_user["id"], payload=payload
+        db, membership=membership, actor_id=current_user["id"], payload=payload, by_platform=True
     )
 
 
@@ -2344,6 +2322,7 @@ async def list_platform_authorization_audit(
             "previous_value": row.previous_value,
             "new_value": row.new_value,
             "reason": row.reason,
+            "by_platform": _by_platform(row),
             "created_at": row.created_at.isoformat() if row.created_at else None,
         }
         for row in rows
@@ -2951,6 +2930,7 @@ async def list_institution_authorization_audit(
             "previous_value": row.previous_value,
             "new_value": row.new_value,
             "reason": row.reason,
+            "by_platform": _by_platform(row),
             "created_at": row.created_at.isoformat() if row.created_at else None,
         }
         for row in rows

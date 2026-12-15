@@ -85,6 +85,10 @@ async def get_current_user(
             detail="Invalid user scope",
         )
 
+    from app.modules.maintenance.service import refuse_during_maintenance
+
+    await refuse_during_maintenance(db, user_type, user.role)
+
     return {
         "user_id": user.id,
         "id": user.id,

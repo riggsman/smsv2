@@ -14,6 +14,8 @@ from app.db.models.fees import Payment
 from app.db.models.identity import School
 from app.db.models.subscriptions import SubscriptionPlan, TenantSubscription
 from app.modules.subscriptions.access import RENEWAL_URL, get_subscription_access
+from app.modules.branding.events import broadcast_institution_change
+from app.modules.platform_scope.scope import changed_fields, record_tenant_change
 from app.modules.subscriptions.payments import (
     confirm_subscription_payment,
     fail_subscription_payment,
@@ -22,6 +24,7 @@ from app.modules.subscriptions.payments import (
 from app.schemas.subscriptions import (
     PlatformSubscriptionResponse,
     SubscriptionAdjustRequest,
+    SubscriptionCurrentResponse,
     SubscriptionPlanCreateRequest,
     SubscriptionPlanResponse,
     SubscriptionPlanUpdateRequest,
@@ -200,15 +203,57 @@ async def adjust_subscription(
         raise HTTPException(status_code=404, detail="Subscription not found")
     if payload.plan_id is not None and await db.get(SubscriptionPlan, payload.plan_id) is None:
         raise HTTPException(status_code=404, detail="Subscription plan not found")
-    for field, value in payload.model_dump(exclude_unset=True).items():
+    changes = payload.model_dump(exclude_unset=True)
+    before = {field: getattr(subscription, field) for field in changes}
+    for field, value in changes.items():
         setattr(subscription, field, value)
     if subscription.status == "CANCELLED" and subscription.cancelled_at is None:
         subscription.cancelled_at = datetime.now(timezone.utc)
     elif subscription.status == "ACTIVE":
         subscription.cancelled_at = None
+    previous, new = changed_fields(before, changes)
+    if new:
+        await record_tenant_change(
+            db,
+            actor_id=_admin.get("id"),
+            school_id=subscription.school_id,
+            action="PLATFORM_SUBSCRIPTION_UPDATE",
+            entity_type="tenant_subscription",
+            entity_id=str(subscription.id),
+            previous=previous,
+            new=new,
+        )
     await db.commit()
     await db.refresh(subscription)
+    await broadcast_institution_change(subscription.school_id)
     return await _platform_subscription_payload(db, subscription)
+
+
+@router.get(
+    "/institutions/{school_id}/subscription",
+    response_model=SubscriptionCurrentResponse,
+    tags=["Platform Subscriptions"],
+)
+async def get_institution_subscription(
+    school_id: int,
+    db: AsyncSession = Depends(get_db),
+    _admin: dict = Depends(require_platform_admin),
+):
+    """One institution's subscription, shaped like the tenant's /subscriptions/current."""
+    if await db.get(School, school_id) is None:
+        raise HTTPException(status_code=404, detail="Institution not found")
+    access = await get_subscription_access(db, school_id)
+    subscription = await db.scalar(
+        select(TenantSubscription).where(TenantSubscription.school_id == school_id)
+    )
+    return {
+        "access": access.to_dict(),
+        "school_id": school_id,
+        "starts_at": subscription.starts_at if subscription else None,
+        "expires_at": subscription.expires_at if subscription else None,
+        "cancelled_at": subscription.cancelled_at if subscription else None,
+        "last_payment_id": subscription.last_payment_id if subscription else None,
+    }
 
 
 async def _platform_subscription_payload(
@@ -244,12 +289,15 @@ async def confirm_subscription_payment_callback(
     payment = await db.get(Payment, payment_id)
     if payment is None or not is_subscription_payment(payment):
         raise HTTPException(status_code=404, detail="Subscription payment not found")
-    return await confirm_subscription_payment(
+    await _log_payment(db, _admin, payment, "PLATFORM_SUBSCRIPTION_PAYMENT_CONFIRM", {"provider_reference": provider_reference})
+    result = await confirm_subscription_payment(
         db,
         payment,
         provider_reference=provider_reference,
         transaction_id=transaction_id,
     )
+    await broadcast_institution_change(payment.school_id)
+    return result
 
 
 @router.post("/subscriptions/payments/{payment_id}/fail", tags=["Platform Subscriptions"])
@@ -262,7 +310,22 @@ async def fail_subscription_payment_callback(
     payment = await db.get(Payment, payment_id)
     if payment is None or not is_subscription_payment(payment):
         raise HTTPException(status_code=404, detail="Subscription payment not found")
+    await _log_payment(db, _admin, payment, "PLATFORM_SUBSCRIPTION_PAYMENT_FAIL", {"failure_reason": failure_reason})
     return await fail_subscription_payment(db, payment, failure_reason)
+
+
+async def _log_payment(db: AsyncSession, admin: dict, payment: Payment, action: str, extra: dict) -> None:
+    """Logged against the school; committed together with the payment update."""
+    await record_tenant_change(
+        db,
+        actor_id=admin.get("id"),
+        school_id=payment.school_id,
+        action=action,
+        entity_type="subscription_payment",
+        entity_id=str(payment.id),
+        previous={"status": payment.status},
+        new={key: value for key, value in extra.items() if value is not None},
+    )
 
 
 @router.get(

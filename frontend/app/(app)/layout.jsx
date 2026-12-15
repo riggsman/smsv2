@@ -5,7 +5,9 @@ import { Sidebar } from "@/components/layout/sidebar";
 import { Topbar } from "@/components/layout/topbar";
 import { PlatformRouteGuard } from "@/components/layout/platform-route-guard";
 import { AuthorizationGuard } from "@/components/layout/authorization-guard";
+import { PlatformWideGuard, TenantScopeBar } from "@/components/layout/tenant-scope";
 import { useEffect } from "react";
+import { useInstitutionLiveUpdates } from "@/lib/institution-live";
 import { getSocket } from "@/lib/socket";
 import { useAuthStore } from "@/lib/store/auth";
 import { useNotificationStore } from "@/lib/store/notifications";
@@ -17,6 +19,7 @@ export default function AppLayout({ children, }) {
     const { accessToken, user, authorization, updateLanguage } = useAuthStore();
     const { language, setLanguage } = useI18n();
     useAuthorization();
+    useInstitutionLiveUpdates();
     const subscription = authorization?.subscription;
     const isExpired = subscription?.state === "EXPIRED_SOFT";
     const showSubscriptionBanner = isExpired || subscription?.state === "EXPIRING_SOON";
@@ -66,7 +69,7 @@ export default function AppLayout({ children, }) {
             socket.off('authorization_changed', requestAuthorizationRefresh);
         };
     }, [accessToken, user]);
-    return (_jsxs("div", { className: styles.shell, children: [_jsx(Topbar, {}), showSubscriptionBanner && subscription && (_jsx("div", { className: styles.banner, children: _jsxs("div", { className: styles.bannerInner, children: [_jsxs("div", { children: [_jsx("strong", { children: isExpired
+    return (_jsxs("div", { className: styles.shell, children: [_jsx(Topbar, {}), _jsx(TenantScopeBar, {}), showSubscriptionBanner && subscription && (_jsx("div", { className: styles.banner, children: _jsxs("div", { className: styles.bannerInner, children: [_jsxs("div", { children: [_jsx("strong", { children: isExpired
                                         ? tx("subscription.your-account-has-expired-resubscribe-or-upgrade-to-restore-downloads")
-                                        : tx("common.your-subscription-is-expiring-soon-renew-or-upgrade-to-avoid") }), expiresAt && (_jsxs("div", { children: [tx("common.expiry"), ": ", expiresAt] }))] }), _jsx(Link, { href: subscription.renewal_url || "/subscription", className: styles.bannerAction, children: tx("common.resubscribe-upgrade") })] }) })), _jsxs("div", { className: styles.layout, children: [_jsx(Sidebar, {}), _jsx("main", { className: styles.main, children: _jsx(PlatformRouteGuard, { children: _jsx(AuthorizationGuard, { children: children }) }) })] })] }));
+                                        : tx("common.your-subscription-is-expiring-soon-renew-or-upgrade-to-avoid") }), expiresAt && (_jsxs("div", { children: [tx("common.expiry"), ": ", expiresAt] }))] }), _jsx(Link, { href: subscription.renewal_url || "/subscription", className: styles.bannerAction, children: tx("common.resubscribe-upgrade") })] }) })), _jsxs("div", { className: styles.layout, children: [_jsx(Sidebar, {}), _jsx("main", { className: styles.main, children: _jsx(PlatformRouteGuard, { children: _jsx(AuthorizationGuard, { children: _jsx(PlatformWideGuard, { children: children }) }) }) })] })] }));
 }

@@ -3,6 +3,8 @@ import { useEffect, useState } from "react";
 import { api } from "@/lib/api/client";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { usePlatformScope, enterTenantScope, exitTenantScope } from "@/lib/platform-scope";
+import { useI18n } from "@/components/providers/i18n-provider";
 
 // Platform administrators only switch the timetable feature on or off for an
 // institution. Lessons are scheduled by the institution's own staff.
@@ -14,6 +16,8 @@ export default function PlatformTimetablesPage() {
     const [savingId, setSavingId] = useState(null);
     const [error, setError] = useState(null);
     const [message, setMessage] = useState(null);
+    const tenant = usePlatformScope((state) => state.tenant);
+    const { tr } = useI18n();
 
     useEffect(() => {
         api.get("/platform/institutions")
@@ -53,6 +57,22 @@ export default function PlatformTimetablesPage() {
         if (feature === null)
             return _jsx("span", { className: "text-sm text-gray-500", children: "Unavailable" });
         const locked = feature.global_mode === "DISABLED" || feature.global_mode === "FORCED_ON";
+        // Changes for an institution are made only while working in its scope.
+        if (!tenant || String(tenant.school_id) !== String(institution.id)) {
+            return _jsxs("div", { className: "flex items-center gap-3", children: [
+                _jsx("span", { className: feature.enabled ? "text-sm font-medium text-green-700" : "text-sm font-medium text-gray-500", children: feature.enabled ? "Active" : "Inactive" }),
+                _jsx(Button, { type: "button", variant: "outline", onClick: async () => {
+                    try {
+                        if (tenant)
+                            await exitTenantScope();
+                        await enterTenantScope(institution.id);
+                    }
+                    catch (caught) {
+                        setError(caught.message);
+                    }
+                }, children: tr("Work in this institution") }),
+            ] });
+        }
         return _jsxs("div", { className: "flex items-center gap-3", children: [
             _jsx("span", { className: feature.enabled ? "text-sm font-medium text-green-700" : "text-sm font-medium text-gray-500", children: feature.enabled ? "Active" : "Inactive" }),
             _jsx(Button, { type: "button", variant: feature.enabled ? "outline" : "default", disabled: locked || savingId === institution.id, onClick: () => setEnabled(institution, !feature.enabled), children: savingId === institution.id ? "Saving…" : feature.enabled ? "Deactivate" : "Activate" }),

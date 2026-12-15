@@ -5,12 +5,15 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, and_
 from typing import List, Optional
 
+from app.modules.branding.events import broadcast_institution_change
 from app.core.database import get_db
 from app.core.config import settings
 from app.modules.notifications.dispatch import notify_payload
 from app.core.security import get_current_user, require_roles
 from app.db.models.identity import InstitutionType, School, User
 from app.modules.schools.codes import generate_institution_code
+from app.modules.access.service import record_authorization_audit
+from app.modules.platform_scope.scope import changed_fields, record_tenant_change
 from app.schemas.schools import (
     SchoolCreateRequest,
     SchoolUpdateRequest,
@@ -115,10 +118,24 @@ async def update_school(
         )
         if existing:
             raise HTTPException(status_code=409, detail="School code already exists")
+    before = {field: getattr(obj, field) for field in update_data}
     for field, value in update_data.items():
         setattr(obj, field, value)
+    previous, new = changed_fields(before, update_data)
+    if new:
+        await record_tenant_change(
+            db,
+            actor_id=current_user["id"],
+            school_id=obj.id,
+            action="PLATFORM_INSTITUTION_UPDATE",
+            entity_type="school",
+            entity_id=str(obj.id),
+            previous=previous,
+            new=new,
+        )
 
     await db.commit()
+    await broadcast_institution_change(school_id)
     await db.refresh(obj)
     return obj
 
@@ -137,8 +154,20 @@ async def activate_school(
     if not obj:
         raise HTTPException(status_code=404, detail="School not found")
 
+    previous_status = obj.status
     obj.status = "ACTIVE"
+    await record_tenant_change(
+        db,
+        actor_id=current_user["id"],
+        school_id=obj.id,
+        action="PLATFORM_INSTITUTION_ACTIVATE",
+        entity_type="school",
+        entity_id=str(obj.id),
+        previous={"status": previous_status},
+        new={"status": "ACTIVE"},
+    )
     await db.commit()
+    await broadcast_institution_change(school_id)
     await db.refresh(obj)
 
     # Get admin user email for activation notification
@@ -185,8 +214,20 @@ async def deactivate_school(
     if not obj:
         raise HTTPException(status_code=404, detail="School not found")
 
+    previous_status = obj.status
     obj.status = "INACTIVE"
+    await record_tenant_change(
+        db,
+        actor_id=current_user["id"],
+        school_id=obj.id,
+        action="PLATFORM_INSTITUTION_DEACTIVATE",
+        entity_type="school",
+        entity_id=str(obj.id),
+        previous={"status": previous_status},
+        new={"status": "INACTIVE"},
+    )
     await db.commit()
+    await broadcast_institution_change(school_id)
     await db.refresh(obj)
     return obj
 
@@ -205,6 +246,15 @@ async def delete_school(
     if not obj:
         raise HTTPException(status_code=404, detail="School not found")
 
+    # The tenant's own records go with it, so the deletion is kept in the platform log.
+    await record_authorization_audit(
+        db,
+        actor_id=current_user["id"],
+        action="PLATFORM_INSTITUTION_DELETE",
+        entity_type="school",
+        entity_id=str(obj.id),
+        previous_value={"name": obj.name, "code": obj.code},
+    )
     await db.delete(obj)
     await db.commit()
     return None

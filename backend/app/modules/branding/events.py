@@ -25,9 +25,27 @@ async def broadcast_branding_change(school_id: Optional[int], version: str = "")
         from app.modules.notifications.socket_server import sio
 
         payload = {"scope": "platform" if school_id is None else "school", "school_id": school_id, "version": version}
-        if school_id is None:
-            await sio.emit(EVENT, payload)
-        else:
-            await sio.emit(EVENT, payload, room=f"school_{school_id}")
+        # Everyone: a platform logo is every tenant's fallback, and platform
+        # administrators viewing a school refresh too. Clients ignore other schools.
+        await sio.emit(EVENT, payload)
     except Exception as exc:  # a missed push only delays the update until the next load
         logger.info("Branding change not broadcast: %s", exc)
+
+
+INSTITUTION_EVENT = "institution:updated"
+
+
+async def broadcast_institution_change(school_id: Optional[int]) -> None:
+    """An institution's details (name, code, status...) changed.
+
+    Sent to everyone connected: the payload only names the school, and platform
+    administrators viewing that school refresh too. Clients reload what they show.
+    """
+    if not school_id:
+        return
+    try:
+        from app.modules.notifications.socket_server import sio
+
+        await sio.emit(INSTITUTION_EVENT, {"school_id": int(school_id)})
+    except Exception as exc:
+        logger.info("Institution change not broadcast: %s", exc)

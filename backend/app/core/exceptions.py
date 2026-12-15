@@ -33,6 +33,7 @@ def add_exception_handlers(app: FastAPI) -> None:
                     "details": details,
                 },
             },
+            headers=getattr(exc, "headers", None),
         )
 
     @app.exception_handler(IntegrityError)
