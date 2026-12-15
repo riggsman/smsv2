@@ -63,18 +63,6 @@ def mark_for(subject_id: int, term: int, sequence: int | None, student_id: int) 
     return float(8 + (seed % 11))
 
 
-def mention_for(average: float) -> str:
-    if average >= 16:
-        return "Excellent"
-    if average >= 14:
-        return "Very good"
-    if average >= 12:
-        return "Good"
-    if average >= 10:
-        return "Average"
-    return "Below average"
-
-
 def at(day: date) -> datetime:
     return datetime(day.year, day.month, day.day, 8, 0, tzinfo=timezone.utc)
 
@@ -475,15 +463,14 @@ async def main() -> None:
                             average=average,
                             rank=1,
                             total_students=1,
-                            mention=mention_for(average or 0),
-                            overall_remark="Generated from approved term exam marks.",
+                            # Mention and comment come from the school's grading scale
+                            # (seed_report_cards recomputes the cards afterwards).
                             status="PUBLISHED",
                         )
                     )
                     created.append(f"report card student {student.id} term {term}")
                 else:
                     card.average = average
-                    card.mention = mention_for(average or 0)
                     card.status = "PUBLISHED"
 
         for student, class_row, subjects in ((first, form_one, o_level), (second, upper, a_level)):

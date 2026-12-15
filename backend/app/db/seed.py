@@ -18,8 +18,8 @@ from the models. It has no tenant, user, or school rows; `platform-admin` and
 `school` create those.
 
 `demo` applies the reference data, then creates Test School (id 5) with its
-users, classes, stream, subjects and enrollments, and finally runs the three
-scripts in `scripts/` that fill its classes, academic year and inventory.
+users, classes, stream, subjects and enrollments, and finally runs the scripts in
+`scripts/` that fill its classes, academic year, report cards and inventory.
 The same demonstration data is applied during database bootstrap, which the
 deployed api container runs before uvicorn starts, when SEED_DEMO_ON_STARTUP
 is true.
@@ -126,6 +126,7 @@ async def seed_demo() -> None:
     from scripts import (
         seed_academic_year,
         seed_inventory,
+        seed_report_cards,
         seed_test_school_base,
         seed_test_school_classes,
     )
@@ -134,6 +135,7 @@ async def seed_demo() -> None:
         await seed_test_school_base.main()
         await seed_test_school_classes.main()
         await seed_academic_year.main()
+        await seed_report_cards.main()
         await seed_inventory.main()
     finally:
         # bootstrap runs this in its own event loop before uvicorn starts, so

@@ -14,8 +14,8 @@ This script creates it, idempotently, with the fixed IDs those scripts use:
     teacher 726                   students 626 / 1016
     parent links                  parent 3497 -> students 626 / 1016
     classes Form 1, FORM 2, Upper Sixth, stream A
-    GCE-O subjects 0510/0530/0545/0555/0560/0565/0570/0585
-    GCE-A subjects 0715/0765/0780
+    subjects: every GCE O- and A-level course in the reference
+              catalogue (gce_courses), named as the GCE Board names them
 
 The demo credentials match README.md. Every role has its own plus-address
 on the shared test inbox, so real emails reach one mailbox:
@@ -157,17 +157,19 @@ CLASSES = (
     ("Upper Sixth", "2nd Cycle"),
 )
 
+# Fallback when the GCE catalogue (reference data, table gce_courses) is empty.
+# Names follow the GCE Board codes.
 SUBJECTS = (
-    ("GCE-O-0510", "French Language", "1st Cycle"),
+    ("GCE-O-0510", "Biology", "1st Cycle"),
     ("GCE-O-0530", "English Language", "1st Cycle"),
-    ("GCE-O-0545", "Biology", "1st Cycle"),
-    ("GCE-O-0555", "Chemistry", "1st Cycle"),
-    ("GCE-O-0560", "Physics", "1st Cycle"),
-    ("GCE-O-0565", "Additional Mathematics", "1st Cycle"),
+    ("GCE-O-0545", "French", "1st Cycle"),
+    ("GCE-O-0555", "Geology", "1st Cycle"),
+    ("GCE-O-0560", "History", "1st Cycle"),
+    ("GCE-O-0565", "Human Biology", "1st Cycle"),
     ("GCE-O-0570", "Mathematics", "1st Cycle"),
-    ("GCE-O-0585", "Geography", "1st Cycle"),
-    ("GCE-A-0715", "Pure Mathematics with Mechanics", "2nd Cycle"),
-    ("GCE-A-0765", "Chemistry", "2nd Cycle"),
+    ("GCE-O-0585", "Religious Studies", "1st Cycle"),
+    ("GCE-A-0715", "Chemistry", "2nd Cycle"),
+    ("GCE-A-0765", "Pure Mathematics With Mechanics", "2nd Cycle"),
     ("GCE-A-0780", "Physics", "2nd Cycle"),
 )
 
@@ -404,7 +406,25 @@ async def _stream(session) -> Stream:
 
 
 async def _subjects(session) -> None:
-    for code, name, cycle in SUBJECTS:
+    """Every active GCE course as a Test School subject (code GCE-O-xxxx / GCE-A-xxxx).
+
+    The GCE catalogue is the source of the names, so a subject created earlier
+    under a wrong name is corrected; its id, marks and links stay the same.
+    """
+    catalogue = (
+        await session.execute(
+            text(
+                "SELECT board_code, exam_level, name FROM gce_courses "
+                "WHERE active ORDER BY exam_level DESC, board_code"
+            )
+        )
+    ).all()
+    subjects = [
+        (f"GCE-{'O' if level == 'O_LEVEL' else 'A'}-{board}", name, "1st Cycle" if level == "O_LEVEL" else "2nd Cycle")
+        for board, level, name in catalogue
+        if level in ("O_LEVEL", "A_LEVEL")
+    ] or list(SUBJECTS)
+    for code, name, cycle in subjects:
         row = await session.scalar(
             select(Subject).where(Subject.school_id == SCHOOL_ID, Subject.code == code)
         )
@@ -413,6 +433,9 @@ async def _subjects(session) -> None:
                 Subject(school_id=SCHOOL_ID, code=code, name=name, cycle=cycle)
             )
             print(f"  create subject {code} {name}")
+        elif row.name != name:
+            print(f"  rename subject {code} {row.name} -> {name}")
+            row.name = name
     await session.flush()
 
 
