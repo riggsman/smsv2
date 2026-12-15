@@ -40,6 +40,7 @@ const ClassFormsPage = lazy(() => import("@/app/(app)/platform/class-forms/page.
 const InvitationsPage = lazy(() => import("@/app/(app)/platform/invitations/page.jsx"));
 const PlatformModulesPage = lazy(() => import("@/app/(app)/platform/modules/page.jsx"));
 const PlatformFeaturesPage = lazy(() => import("@/app/(app)/platform/features/page.jsx"));
+const PlatformBackupsPage = lazy(() => import("@/app/(app)/platform/backups/page.jsx"));
 const PlatformNotificationsPage = lazy(() => import("@/app/(app)/platform/notifications/page.jsx"));
 const PlatformPermissionsPage = lazy(() => import("@/app/(app)/platform/permissions/page.jsx"));
 const PlatformRolesPage = lazy(() => import("@/app/(app)/platform/roles/page.jsx"));
@@ -142,6 +143,7 @@ export default function AppRoutes() {
           <Route path="/platform/invitations" element={<InvitationsPage />} />
           <Route path="/platform/modules" element={<PlatformModulesPage />} />
           <Route path="/platform/features" element={<PlatformFeaturesPage />} />
+          <Route path="/platform/backups" element={<PlatformBackupsPage />} />
           <Route path="/platform/notifications" element={<PlatformNotificationsPage />} />
           <Route path="/platform/permissions" element={<PlatformPermissionsPage />} />
           <Route path="/platform/roles" element={<PlatformRolesPage />} />

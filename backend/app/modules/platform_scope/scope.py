@@ -30,7 +30,14 @@ from app.modules.access.service import record_authorization_audit
 HEADER = "X-Tenant-Scope"
 WRITE_METHODS = {"POST", "PUT", "PATCH", "DELETE"}
 PLATFORM_PREFIXES = ("/api/v1/platform/", "/api/v1/platform-settings", "/api/v1/schools")
-ALWAYS_ALLOWED_PREFIXES = ("/api/v1/platform/notifications", "/api/v1/platform/scope/enter", "/api/v1/platform/scope/exit")
+# Backups copy the whole database and change no tenant or platform setting, so
+# they are allowed whatever institution is selected.
+ALWAYS_ALLOWED_PREFIXES = (
+    "/api/v1/platform/notifications",
+    "/api/v1/platform/scope/enter",
+    "/api/v1/platform/scope/exit",
+    "/api/v1/platform/backups",
+)
 
 Resolver = Callable[[AsyncSession, dict[str, Any], Optional[School]], Awaitable[Optional[int]]]
 

@@ -68,6 +68,8 @@ services:
       - platform_network
     volumes:
       - upload_data:/app/uploads
+      # Database backups waiting for download (deleted once downloaded).
+      - backup_data:/app/backups
     ports:
       - "127.0.0.1:8100:8100"
     depends_on:
@@ -111,3 +113,4 @@ volumes:
   postgres_data:
   minio_data:
   upload_data:
+  backup_data:

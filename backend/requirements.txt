@@ -22,3 +22,4 @@ email-validator>=2.2.0
 pymysql
 python-socketio[asyncio]
 python-engineio
+tzdata

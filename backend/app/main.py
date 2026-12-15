@@ -44,6 +44,8 @@ from app.modules.branding.router import institution_router as branding_instituti
 from app.modules.branding.router import platform_router as branding_platform_router
 from app.modules.branding.router import public_router as branding_public_router
 from app.modules.branding.storage import start_logo_sync, stop_logo_sync
+from app.modules.backups.service import start_backup_scheduler, stop_backup_scheduler
+from app.modules.backups.router import router as backups_router
 from app.modules.numbering.router import institution_router as numbering_institution_router
 from app.modules.numbering.router import platform_router as numbering_platform_router
 from app.modules.maintenance.router import router as maintenance_router
@@ -97,9 +99,12 @@ async def lifespan(app: FastAPI):
     reminder_task, reminder_stop = start_reminder_scheduler()
     # Logos saved locally while MinIO was down are moved back once it answers.
     logo_task, logo_stop = start_logo_sync()
+    # Scheduled database backups; also tidies backups interrupted by a restart.
+    backup_task, backup_stop = start_backup_scheduler()
     try:
         yield
     finally:
+        await stop_backup_scheduler(backup_task, backup_stop)
         await stop_logo_sync(logo_task, logo_stop)
         await stop_reminder_scheduler(reminder_task, reminder_stop)
 
@@ -238,6 +243,7 @@ def create_app() -> FastAPI:
     app.include_router(numbering_platform_router, prefix="/api/v1/platform", tags=["Numbering"])
     app.include_router(maintenance_router, prefix="/api/v1/maintenance", tags=["Maintenance"])
     app.include_router(platform_scope_router, prefix="/api/v1/platform", tags=["Platform Scope"])
+    app.include_router(backups_router, prefix="/api/v1/platform", tags=["Database Backups"])
     app.include_router(timetable_router, prefix="/api/v1/timetable", tags=["Timetable"])
     app.include_router(reports_router, prefix="/api/v1/reports", tags=["Reports"])
     app.include_router(university_router, prefix="/api/v1/university", tags=["University"])

@@ -61,6 +61,12 @@ class Settings(BaseSettings):
     SMTP_FROM_EMAIL: str = "noreply@schoolsystem.local"
     SMTP_FROM_NAME: str = "CBS School Management"
 
+    # Database backups (platform administration)
+    BACKUP_DIR: str = "backups"  # where pg_dump writes; files are deleted once downloaded
+    PG_DUMP_PATH: str = ""  # empty: found on PATH (or the PostgreSQL install folder on Windows)
+    BACKUP_TIMEOUT_SECONDS: int = 3600
+    BACKUP_MANUAL_TTL_HOURS: int = 24  # an on-demand backup nobody downloaded is removed after this
+
     # Tenant subscription policy
     SUBSCRIPTION_GRACE_DAYS: int = 7
     SUBSCRIPTION_REMINDER_LEAD_DAYS: str = "7"

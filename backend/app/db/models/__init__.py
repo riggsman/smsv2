@@ -38,6 +38,7 @@ from app.db.models.promotion import (  # noqa: F401
     PromotionRule, PromotionResult, AuditLog
 )
 from app.db.models.reports import ReportExport  # noqa: F401
+from app.db.models.backups import BackupSchedule, DatabaseBackup  # noqa: F401
 from app.db.models.downloads import DownloadEvent  # noqa: F401
 from app.db.models.notifications import (  # noqa: F401
     NotificationSetting, NotificationTemplate, NotificationLog, InAppNotification
@@ -94,4 +95,5 @@ __all__ = [
     "UserPermissionOverride", "RoleResourceScope", "UserResourceScope",
     "AuthorizationAuditLog", "AuthorizationCacheVersion", "InstitutionSetting",
     "ClassNote",
+    "DatabaseBackup", "BackupSchedule",
 ]

@@ -1,6 +1,6 @@
 import { isFamilyRole, isPortalRole, portalLinks } from "@/lib/access/role-portals";
 import { isUniversityInstitution } from "@/lib/academic/period";
-import { Bell, BookOpen, Building2, Calendar, ClipboardCheck, ClipboardList, Clock, CreditCard, FileText, Languages, LayoutDashboard, Layers, Lock, MailPlus, Package, Pencil, Receipt, Settings2, ShieldAlert, ShieldCheck, Tags, TrendingUp, UserRound, Users, UsersRound, Wallet, } from "lucide-react";
+import { Bell, BookOpen, Building2, Calendar, ClipboardCheck, ClipboardList, Clock, CreditCard, DatabaseBackup, FileText, Languages, LayoutDashboard, Layers, Lock, MailPlus, Package, Pencil, Receipt, Settings2, ShieldAlert, ShieldCheck, Tags, TrendingUp, UserRound, Users, UsersRound, Wallet, } from "lucide-react";
 export const navItems = [
     { key: "dashboard", label: "Dashboard", href: "/dashboard", icon: LayoutDashboard, feature: "dashboard", group: "OVERVIEW" },
     { key: "institution-profile", label: "Institution Profile", href: "/institution/profile", icon: Building2, feature: "administration", group: "INSTITUTION SETUP" },
@@ -46,6 +46,7 @@ export const platformNavItems = [
     { key: "platform-notifications", label: "Notifications", href: "/platform/notifications", icon: Bell, feature: "platform_administration", group: "OBSERVABILITY" },
     { key: "platform-configuration", label: "Platform Settings", href: "/platform/configuration", icon: Settings2, feature: "platform_administration", group: "SYSTEM" },
     { key: "platform-subscriptions", label: "Subscriptions & Plans", href: "/platform/subscriptions", icon: CreditCard, feature: "platform_administration", group: "SYSTEM" },
+    { key: "platform-backups", label: "Database backups", href: "/platform/backups", icon: DatabaseBackup, feature: "platform_administration", group: "SYSTEM" },
 ];
 export const proprietorNavItems = [
     { key: "proprietor-overview", label: "Executive overview", href: "/proprietor", icon: LayoutDashboard, feature: "dashboard", group: "WORKSPACE" },
