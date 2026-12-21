@@ -150,6 +150,8 @@ def world(client):
                       "enrollments", "students", "teachers", "subjects", "streams", "classes",
                       "institution_memberships"):
             conn.execute(text(f"DELETE FROM {table} WHERE school_id IN (SELECT id FROM schools WHERE name = :n)"), {"n": name})
+        # PDF downloads are recorded per user (download_events), which blocks deleting the users.
+        conn.execute(text("DELETE FROM download_events WHERE school_id IN (SELECT id FROM schools WHERE name = :n)"), {"n": name})
         conn.execute(text("DELETE FROM users WHERE school_id IN (SELECT id FROM schools WHERE name = :n)"), {"n": name})
         conn.execute(text("DELETE FROM notification_logs WHERE school_id IN (SELECT id FROM schools WHERE name = :n)"), {"n": name})
         conn.execute(text("DELETE FROM schools WHERE name = :n"), {"n": name})

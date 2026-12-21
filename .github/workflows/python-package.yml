@@ -50,35 +50,42 @@ jobs:
         # exit-zero treats all errors as warnings. The GitHub editor is 127 chars wide
         flake8 backend --count --exit-zero --max-complexity=10 --max-line-length=127 --statistics
     - name: Create test database schema
+      # Same steps as the deploy pipeline (deploy.yml): tables from the models, the reference
+      # data (sections, institution types, subscription plans, GCE catalogue) and a platform
+      # admin for the tests.
       working-directory: backend
       env:
         PYTHONPATH: ${{ github.workspace }}/backend
         DATABASE_URL: postgresql+asyncpg://cbs:cbs@localhost:5432/cbs
         DATABASE_SYNC_URL: postgresql+psycopg://cbs:cbs@localhost:5432/cbs
+        PLATFORM_TEST_EMAIL: platform.test@example.com
+        PLATFORM_TEST_PASSWORD: TestPass1234
       run: |
         python - <<'PY'
+        import os
         from sqlalchemy import create_engine
         from app.main import app  # noqa: F401 - imports all models
         from app.core.config import settings
         from app.db.base import Base
-        from app.db.models.identity import InstitutionType
-        from sqlalchemy.orm import Session
-
         engine = create_engine(settings.DATABASE_SYNC_URL)
         Base.metadata.create_all(engine)
-        with Session(engine) as session:
-            for code, name in (
-                ("PRIMARY", "Primary"),
-                ("SECONDARY", "Secondary"),
-                ("TECHNICAL", "Technical"),
-                ("HIGHER_EDUCATION", "Higher Education"),
-                ("UNIVERSITY", "University"),
-            ):
-                if session.query(InstitutionType).filter_by(code=code).first() is None:
-                    session.add(InstitutionType(code=code, name=name, status="ACTIVE"))
-            session.commit()
         engine.dispose()
+        import psycopg
+        with psycopg.connect(settings.DATABASE_SYNC_URL.replace("+psycopg", ""), autocommit=False) as conn:
+            with open("seed/reference_data.sql", encoding="utf-8") as seed_file:
+                conn.execute(seed_file.read())
+            conn.commit()
+        from app.core.security import hash_password
+        with psycopg.connect(settings.DATABASE_SYNC_URL.replace("+psycopg", ""), autocommit=False) as conn:
+            conn.execute(
+                "INSERT INTO users (school_id, user_type, role, name, email, password_hash, status, language) "
+                "VALUES (NULL, 'PLATFORM', 'SUPER_ADMIN', 'Platform Test Admin', %s, %s, 'ACTIVE', 'EN') "
+                "ON CONFLICT (email) DO NOTHING",
+                (os.environ["PLATFORM_TEST_EMAIL"], hash_password(os.environ["PLATFORM_TEST_PASSWORD"])),
+            )
+            conn.commit()
         PY
+        alembic stamp head
     - name: Test with pytest
       working-directory: backend
       env:

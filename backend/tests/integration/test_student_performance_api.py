@@ -159,6 +159,7 @@ def university(client):
             "DELETE FROM classes WHERE school_id IN (SELECT id FROM schools WHERE name = :n)",
             "DELETE FROM academic_calendars WHERE school_id IN (SELECT id FROM schools WHERE name = :n)",
             "DELETE FROM institution_memberships WHERE school_id IN (SELECT id FROM schools WHERE name = :n)",
+            "DELETE FROM download_events WHERE school_id IN (SELECT id FROM schools WHERE name = :n)",
             "DELETE FROM users WHERE school_id IN (SELECT id FROM schools WHERE name = :n)",
             "DELETE FROM notification_logs WHERE school_id IN (SELECT id FROM schools WHERE name = :n)",
             "DELETE FROM schools WHERE name = :n",
@@ -191,54 +192,48 @@ def test_publish_context_uses_institution_period_type(client, university):
     assert body["term"] in (1, 2)
 
 
-def test_publish_without_stream_publishes_whole_class(client, university):
+def _publish(university):
+    """Release the marks as the last stage of the results approval chain would (a university
+    cannot publish in bulk: see test_result_approval_chain_api)."""
+    engine = create_engine(settings.DATABASE_URL.replace("+asyncpg", "+psycopg"))
+    with engine.begin() as conn:
+        conn.execute(text("UPDATE assessments SET published_at = now() WHERE school_id = :s AND academic_year = :y AND term = 1"),
+                     {"s": university["school_id"], "y": YEAR})
+    engine.dispose()
+
+
+def test_university_cannot_publish_in_bulk(client, university):
     response = client.post(
         "/api/v1/academics/assessments/publish-bulk",
         headers=university["staff"],
         json={"term": 1, "class_id": university["class_id"]},
     )
-    assert response.status_code == 200, response.text
-    body = response.json()
-    assert body["published"] == 4
-    assert body["academic_year"] == YEAR
-    assert body["term"] == 1
-    assert body["stream_id"] is None
-    assert body["subject_id"] is None
+    assert response.status_code == 409, response.text
+    assert "approval chain" in response.json()["error"]["message"]
 
 
 def test_publish_then_credit_weighted_gpa(client, university):
-    staff = university["staff"]
-    response = client.post(
-        "/api/v1/academics/assessments/publish-bulk",
-        headers=staff,
-        json={"academic_year": YEAR, "term": 1, "class_id": university["class_id"], "stream_id": university["stream_id"]},
-    )
-    assert response.status_code == 200, response.text
-    assert response.json()["published"] == 4
-
+    _publish(university)
     headers = _student_headers(client, university["student_email"])
     response = client.get("/api/v1/academics/me/performance", headers=headers)
     assert response.status_code == 200, response.text
     body = response.json()
     assert body["summary"]["mode"] == "UNIVERSITY"
     assert body["summary"]["gpa_status"] == "OK"
-    # Maths 34/40 = 85% -> 3.5 (3 credits); Physics 21/40 = 52.5% -> 2.0 (2 credits)
+    # Exam 70 %, continuous assessment 30 % (as on the report card):
+    # Maths 16/20 CA + 18/20 exam = 24 + 63 = 87% -> 3.5 (3 credits);
+    # Physics 9/20 CA + 12/20 exam = 13.5 + 42 = 55.5% -> 2.0 (2 credits)
     assert body["summary"]["gpa"] == 2.9, body["summary"]
     assert body["summary"]["credits_registered"] == 5
     assert body["summary"]["credits_earned"] == 5
     by_code = {c["code"]: c for c in body["courses"]}
-    assert by_code["MTH201"]["total_percent"] == 85.0
+    assert by_code["MTH201"]["total_percent"] == 87.0
     assert by_code["PHY201"]["grade_point"] == 2.0
     assert {c["label"] for c in by_code["MTH201"]["components"]} == {"CA1", "Exam"}
 
 
 def test_gpa_is_withheld_without_grading_scale(client, university):
-    publish = client.post(
-        "/api/v1/academics/assessments/publish-bulk",
-        headers=university["staff"],
-        json={"academic_year": YEAR, "term": 1, "class_id": university["class_id"], "stream_id": university["stream_id"]},
-    )
-    assert publish.status_code == 200, publish.text
+    _publish(university)
     engine = create_engine(settings.DATABASE_URL.replace("+asyncpg", "+psycopg"))
     with engine.begin() as conn:
         conn.execute(text("DELETE FROM remark_rules WHERE school_id = :s"), {"s": university["school_id"]})
