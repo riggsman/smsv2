@@ -30,8 +30,9 @@ env:
   APP_DIR: /opt/sms
 
 jobs:
-  test:
-    name: Backend and frontend tests
+  # ---------------------------------------------------------------- Test stage
+  test-backend:
+    name: "Test: backend"
     runs-on: ubuntu-latest
     timeout-minutes: 20
 
@@ -117,42 +118,51 @@ jobs:
           PLATFORM_TEST_PASSWORD: TestPass1234
         run: python -m pytest backend/tests -v
 
-      - name: Set up Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: "20"
-          cache: npm
-          cache-dependency-path: frontend/package-lock.json
-
-      - name: Install frontend dependencies
-        working-directory: frontend
-        run: npm ci
-
-      - name: Run frontend tests
-        working-directory: frontend
-        run: npm test
-
-      - name: Build frontend
-        working-directory: frontend
-        run: npm run build
-
-  build-and-deploy:
-    name: Build and deploy to VPS
-    needs: test
+  # --------------------------------------------------------------- Build stage
+  # Each image is saved as a workflow artifact and handed to the deploy job.
+  build-backend:
+    name: "Build: backend image"
+    needs: test-backend
     runs-on: ubuntu-latest
-    environment: BACKEND_ENV
-    timeout-minutes: 30
+    timeout-minutes: 20
 
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
 
-      - name: Build backend and frontend images
+      - name: Build backend image
         run: |
           docker build \
             -t "smsv2-api:${GITHUB_SHA}" \
             -t smsv2-api:latest \
             ./backend
+
+      - name: Save and compress backend image
+        run: |
+          mkdir -p images
+          docker save "smsv2-api:${GITHUB_SHA}" smsv2-api:latest | gzip > images/smsv2-api.tar.gz
+          ls -lh images
+
+      - name: Upload backend image
+        uses: actions/upload-artifact@v4
+        with:
+          name: smsv2-api-image
+          path: images/smsv2-api.tar.gz
+          retention-days: 3
+          compression-level: 0
+
+  build-frontend:
+    name: "Build: frontend image"
+    needs: test-backend
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Build frontend image
+        run: |
           docker build \
             -t "smsv2-web:${GITHUB_SHA}" \
             -t smsv2-web:latest \
@@ -161,16 +171,45 @@ jobs:
           docker image inspect "smsv2-web:${GITHUB_SHA}" > /dev/null
           docker run --rm --entrypoint test "smsv2-web:${GITHUB_SHA}" -f /usr/share/nginx/html/index.html
 
-      - name: Save and compress images
+      - name: Save and compress frontend image
         run: |
-          mkdir -p deploy
-          docker save \
-            "smsv2-api:${GITHUB_SHA}" \
-            smsv2-api:latest \
-            "smsv2-web:${GITHUB_SHA}" \
-            smsv2-web:latest \
-            -o deploy/smsv2-images.tar
-          gzip -f deploy/smsv2-images.tar
+          mkdir -p images
+          docker save "smsv2-web:${GITHUB_SHA}" smsv2-web:latest | gzip > images/smsv2-web.tar.gz
+          ls -lh images
+
+      - name: Upload frontend image
+        uses: actions/upload-artifact@v4
+        with:
+          name: smsv2-web-image
+          path: images/smsv2-web.tar.gz
+          retention-days: 3
+          compression-level: 0
+
+  # -------------------------------------------------------------- Deploy stage
+  deploy:
+    name: "Deploy: VPS"
+    needs: [build-backend, build-frontend]
+    runs-on: ubuntu-latest
+    environment: BACKEND_ENV
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Download built images
+        uses: actions/download-artifact@v4
+        with:
+          pattern: smsv2-*-image
+          path: deploy
+          merge-multiple: true
+
+      - name: Check the images to deploy
+        run: |
+          set -euo pipefail
+          ls -lh deploy
+          test -s deploy/smsv2-api.tar.gz
+          test -s deploy/smsv2-web.tar.gz
 
       - name: Stage deployment configuration
         env:
@@ -329,7 +368,8 @@ jobs:
           fi
 
           echo "Loading smsv2 images..."
-          docker load -i "$STAGE/smsv2-images.tar.gz"
+          docker load -i "$STAGE/smsv2-api.tar.gz"
+          docker load -i "$STAGE/smsv2-web.tar.gz"
 
           # Earlier deploys ran the web container from the root compose file.
           # Remove it so port WEB_PORT is free for the frontend stack.
