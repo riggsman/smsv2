@@ -1,4 +1,6 @@
 export const PASS_PERCENT = 50;
+// Defaults. The school's own limits (GET /institution/health/thresholds) are copied in by
+// applyHealthThresholds when the owner workspace loads, so every page uses the same values.
 export const HEALTH = {
     passGood: 70,
     passWatch: 50,
@@ -7,7 +9,14 @@ export const HEALTH = {
     capacityAlert: 90,
     subjectAlert: 60,
     subjectSample: 5,
+    studentsPerTeacherGood: 40,
+    studentsPerTeacherWatch: 60,
+    spendIncreaseAlert: 25,
 };
+export function applyHealthThresholds(values) {
+    if (values && typeof values === "object")
+        Object.assign(HEALTH, values);
+}
 const PENDING = new Set(["SUBMITTED", "PENDING", "AWAITING", "AWAITING_APPROVAL", "REVIEW"]);
 const REJECTED = new Set(["REJECTED", "DECLINED"]);
 const ADMIN_ROLES = new Set(["SCHOOL_ADMIN", "PRINCIPAL", "BURSAR", "INSTITUTION_ADMIN"]);
@@ -463,12 +472,17 @@ export function buildAdmissions(data, filters) {
         const name = student.class_name || "Unassigned";
         classMap.set(name, (classMap.get(name) || 0) + 1);
     }
+    // Applications that are not students yet (converted ones are counted as students above).
+    const applications = (data.applications || []).filter((app) => inYear(app.academic_year, filters.year));
+    const openApps = applications.filter((app) => ["SUBMITTED", "UNDER_REVIEW", "AWAITING_DOCUMENTS", "AWAITING_PAYMENT"].includes(app.status)).length;
     return {
         newcomers: newcomers.length,
         returning: rows.filter((student) => isEnrolled(student) && !isNew(student)).length,
-        pending: rows.filter(isPending).length,
-        approved: rows.filter((student) => isEnrolled(student) || ["ACTIVE", "APPROVED", "ADMITTED"].includes(appStatus(student))).length,
-        rejected: rows.filter(isRejected).length,
+        pending: rows.filter(isPending).length + openApps,
+        approved: rows.filter((student) => isEnrolled(student) || ["ACTIVE", "APPROVED", "ADMITTED"].includes(appStatus(student))).length
+            + applications.filter((app) => app.status === "APPROVED").length,
+        rejected: rows.filter(isRejected).length + applications.filter((app) => app.status === "REJECTED").length,
+        applications: applications.length,
         withdrawn: rows.filter((student) => student.status === "TRANSFERRED" || student.status === "INACTIVE").length,
         maleNew: newcomers.filter((student) => genderOf(student.gender) === "male").length,
         femaleNew: newcomers.filter((student) => genderOf(student.gender) === "female").length,
@@ -484,6 +498,9 @@ export function buildFinance(data, filters) {
     const students = new Map(data.students.map((student) => [student.id, student]));
     const expected = invoices.reduce((sum, invoice) => sum + (invoice.total_amount || 0), 0);
     const collected = invoices.reduce((sum, invoice) => sum + (invoice.paid_amount || 0), 0);
+    // Approved discounts, scholarships, waivers and exemptions (net of fines); expected fees
+    // above already exclude them because invoice totals are adjusted on the server.
+    const adjustments = invoices.reduce((sum, invoice) => sum + (invoice.adjustment_amount || 0), 0);
     const outstanding = invoices.reduce((sum, invoice) => sum + (invoice.balance || 0), 0);
     const byStudent = new Map();
     for (const invoice of invoices) {
@@ -554,6 +571,7 @@ export function buildFinance(data, filters) {
             week += payment.amount || 0;
     }
     return {
+        adjustments,
         expected,
         collected,
         outstanding,
@@ -620,6 +638,13 @@ export function buildExpenditure(data, filters) {
             status: approved ? "Approved" : row.status,
         });
     }
+    const monthSpend = new Map();
+    for (const row of approvedPurchases) {
+        const month = String(row.purchased_on || "").slice(0, 7);
+        if (month)
+            monthSpend.set(month, (monthSpend.get(month) || 0) + (row.total_cost || 0));
+    }
+    const purchasesByMonth = [...monthSpend.entries()].sort((a, b) => a[0].localeCompare(b[0])).map(([month, amount]) => ({ month, amount }));
     const lowStock = items.filter((item) => item.quantity_on_hand > 0 && item.quantity_on_hand <= item.minimum_stock).length;
     const outOfStock = items.filter((item) => (item.quantity_on_hand || 0) <= 0).length;
     const tracked = items.length > 0 || (ledger.purchases || []).length > 0 || (ledger.expenses || []).length > 0;
@@ -633,6 +658,7 @@ export function buildExpenditure(data, filters) {
         outOfStock,
         byCategory,
         operations,
+        purchasesByMonth,
     };
 }
 export function buildHealth(population, staff, academics, finance, expenditure) {
@@ -657,9 +683,17 @@ export function buildHealth(population, staff, academics, finance, expenditure) 
             : population.newcomers === population.priorNewcomers
                 ? { value: "Stable", detail: `${formatCount(population.newcomers)} new admissions, same as last year.`, tone: "watch" }
                 : { value: "Declining", detail: `${formatCount(population.newcomers)} new, down from ${formatCount(population.priorNewcomers)}.`, tone: "bad" };
-    const workforce = staff.active > 0
-        ? { value: "Good", detail: `${formatCount(staff.active)} active staff on record.`, tone: "good" }
-        : { value: "Monitor", detail: "No active staff records.", tone: "watch" };
+    const teachers = staff.teaching || 0;
+    const ratio = teachers > 0 ? (population.enrolled || 0) / teachers : null;
+    const workforce = staff.active <= 0
+        ? { value: "Monitor", detail: "No active staff records.", tone: "watch" }
+        : ratio == null
+            ? { value: "Needs attention", detail: "No teaching staff on record for the enrolled students.", tone: "bad" }
+            : ratio <= HEALTH.studentsPerTeacherGood
+                ? { value: "Good", detail: `${ratio.toFixed(1)} students per teacher (${formatCount(teachers)} teachers).`, tone: "good" }
+                : ratio <= HEALTH.studentsPerTeacherWatch
+                    ? { value: "Monitor", detail: `${ratio.toFixed(1)} students per teacher (${formatCount(teachers)} teachers).`, tone: "watch" }
+                    : { value: "Needs attention", detail: `${ratio.toFixed(1)} students per teacher (${formatCount(teachers)} teachers).`, tone: "bad" };
     return [
         { id: "academic", label: "Academic performance", ...academic },
         { id: "fees", label: "Fee collection", ...fees },
@@ -679,6 +713,22 @@ function inventoryHealth(expenditure) {
 }
 export function buildAlerts(classes, academics, finance, admissions, expenditure) {
     const alerts = [];
+    const months = expenditure?.purchasesByMonth || [];
+    if (months.length >= 2) {
+        const latest = months[months.length - 1];
+        const earlier = months.slice(0, -1);
+        const average = earlier.reduce((sum, row) => sum + row.amount, 0) / earlier.length;
+        if (average > 0 && latest.amount > average * (1 + HEALTH.spendIncreaseAlert / 100)) {
+            alerts.push({
+                id: "spend",
+                tone: "watch",
+                tag: "Inventory",
+                href: "/proprietor/inventory",
+                title: `Purchases in ${latest.month} are ${formatPercent(((latest.amount - average) / average) * 100)} above the monthly average`,
+                detail: `${formatMoney(latest.amount, true)} FCFA against an average of ${formatMoney(Math.round(average), true)} FCFA. The alert threshold is ${HEALTH.spendIncreaseAlert}%.`,
+            });
+        }
+    }
     if (finance.outstanding > 0) {
         alerts.push({
             id: "fees",

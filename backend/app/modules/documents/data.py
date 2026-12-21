@@ -261,8 +261,10 @@ async def report_card_data(
 
         Sequences are matched by number, so a missing first sequence leaves its column
         empty instead of shifting the second one into it."""
-        continuous = [c for c in components if c["type"] != "EXAM"]
         exams = [c for c in components if c["type"] == "EXAM"]
+        # Continuous assessment from returned assignments (decision 5) has its own column.
+        assessed = [c for c in components if c["type"] == "CA" and not c.get("sequence")]
+        continuous = [c for c in components if c["type"] != "EXAM" and c not in assessed]
         numbered = [c for c in continuous if c["type"] == "SEQUENCE" and c.get("sequence")]
         if numbered and len(numbered) == len(continuous):
             first = [c for c in continuous if sequence_numbers and c["sequence"] == sequence_numbers[0]]
@@ -275,7 +277,7 @@ async def report_card_data(
                 return None
             return {"points": round(sum(c["points"] for c in items), 2), "out_of": round(sum(c["out_of"] for c in items), 2)}
 
-        parts = {"seq1": part(first), "seq2": part(second), "exam": part(exams)}
+        parts = {"seq1": part(first), "seq2": part(second), "ca": part(assessed), "exam": part(exams)}
         present = [p for p in parts.values() if p]
         # The total is the sum of the three columns as printed, so the row always adds up.
         parts["total"] = (
@@ -326,7 +328,7 @@ async def report_card_data(
         "sums": {
             part: round(sum(s[part]["points"] * s["coefficient"] for s in subjects if s.get(part)), 2)
             if any(s.get(part) for s in subjects) else None
-            for part in ("seq1", "seq2", "exam", "total")
+            for part in ("seq1", "seq2", "ca", "exam", "total")
         },
         "average_remark": (card.mention if card and card.mention else None) or remark(average),
         "rank": card.rank if card else None,
@@ -412,7 +414,29 @@ async def invoice_data(db: AsyncSession, school_id: int, invoice_id: int) -> tup
         )
     ).all()
     facts = await student_facts(db, school_id, student, invoice.academic_year) if student else None
+    from app.db.models.fees import FeeAdjustment
+    from app.modules.fees.adjustments import CHARGES, gross_of
+
+    adjustments = (
+        await db.scalars(
+            select(FeeAdjustment)
+            .where(FeeAdjustment.invoice_id == invoice.id, FeeAdjustment.status == "APPROVED")
+            .order_by(FeeAdjustment.created_at)
+        )
+    ).all()
     return invoice, {
+        "gross": gross_of(invoice),
+        "adjustments": [
+            {
+                "kind": a.kind,
+                "fee_type": a.fee_type,
+                "label": a.reason,
+                "percent": float(a.value) if a.mode == "PERCENT" else None,
+                # Reductions are shown negative, charges (fines) positive.
+                "amount": int(a.amount) if a.kind in CHARGES else -int(a.amount),
+            }
+            for a in adjustments
+        ],
         "number": f"INV-{invoice.academic_year[:4]}-{invoice.id:06d}",
         "student": facts,
         "academic_year": invoice.academic_year,

@@ -130,3 +130,18 @@ class RegistrationSequence(Base):
             name="registration_sequences_scope_unique",
         ),
     )
+
+
+class UserBranchScope(Base):
+    """Limits a staff member to some branches of their school (branch administrator).
+    A user without rows sees every branch."""
+
+    __tablename__ = "user_branch_scopes"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    school_id: Mapped[int] = mapped_column(Integer, ForeignKey("schools.id", ondelete="CASCADE"), nullable=False)
+    user_id: Mapped[int] = mapped_column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    branch_id: Mapped[int] = mapped_column(Integer, ForeignKey("school_branches.id", ondelete="CASCADE"), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+    __table_args__ = (UniqueConstraint("user_id", "branch_id", name="user_branch_scopes_unique"),)

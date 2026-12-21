@@ -91,49 +91,68 @@ def _results_table(data: dict, lang: str, st: dict, width: float) -> Table:
     if university:
         return _university_table(data, lang, st, width)
     sums = data.get("sums") or {}
+    subjects = data["subjects"]
     numbers = list(data.get("sequence_numbers") or [])
+    with_ca = any(s.get("ca") for s in subjects)
+    parts = ["seq1", "seq2"] + (["ca"] if with_ca else []) + ["exam", "total"]
+
+    def out_of(part: str) -> Optional[float]:
+        values = {s[part]["out_of"] for s in subjects if s.get(part)}
+        return values.pop() if len(values) == 1 else None
+
+    def heading(part: str, name: str) -> str:
+        value = out_of(part)
+        return f"{name} /{value:g}" if value else name
+
     first = f"{pick(lang, 'Seq', 'Séq')} {numbers[0] if numbers else 1}"
     second = f"{pick(lang, 'Seq', 'Séq')} {numbers[1] if len(numbers) > 1 else (numbers[0] + 1 if numbers else 2)}"
-    head = [
-        pick(lang, "Subject", "Matière"),
-        pick(lang, "Code", "Code"),
-        pick(lang, "Coef.", "Coef."),
-        f"{first} /15",
-        f"{second} /15",
-        pick(lang, "Exam /70", "Examen /70"),
-        pick(lang, "Total /100", "Total /100"),
-        pick(lang, "Grade", "Cote"),
-        pick(lang, "Remark", "Appréciation"),
-    ]
-    widths = [0.21, 0.12, 0.06, 0.08, 0.08, 0.09, 0.09, 0.07, 0.20]
+    names = {"seq1": first, "seq2": second, "ca": pick(lang, "CA", "CC"),
+             "exam": pick(lang, "Exam", "Examen"), "total": "Total"}
+    head = [pick(lang, "Subject", "Matière"), pick(lang, "Code", "Code"), pick(lang, "Coef.", "Coef.")]
+    head += [heading(p, names[p]) for p in parts]
+    head += [pick(lang, "Grade", "Cote"), pick(lang, "Remark", "Appréciation")]
+    if with_ca:
+        widths = [0.19, 0.11, 0.05, 0.075, 0.075, 0.07, 0.08, 0.08, 0.06, 0.19]
+    else:
+        widths = [0.21, 0.12, 0.06, 0.08, 0.08, 0.09, 0.09, 0.07, 0.20]
+
+    def cell(subject: dict, part: str) -> str:
+        item = subject.get(part)
+        if not item:
+            return "—"
+        text = fmt_number(item["points"])
+        return text if out_of(part) else f"{text}/{item['out_of']:g}"
+
     rows = [[Paragraph(esc(h), st["head_cell"]) for h in head]]
-    for subject in data["subjects"]:
-        rows.append([
+    for subject in subjects:
+        line = [
             Paragraph(esc(subject["name"]), st["cell"]),
             Paragraph(esc(subject.get("code") or "—"), st["cell_center"]),
             Paragraph(fmt_number(subject.get("coefficient"), 1).rstrip("0").rstrip("."), st["cell_center"]),
-            Paragraph(_points(subject.get("seq1")), st["cell_center"]),
-            Paragraph(_points(subject.get("seq2")), st["cell_center"]),
-            Paragraph(_points(subject.get("exam")), st["cell_center"]),
-            Paragraph(f"<b>{_points(subject.get('total'))}</b>", st["cell_center"]),
+        ]
+        for part in parts:
+            value = cell(subject, part)
+            line.append(Paragraph(f"<b>{value}</b>" if part == "total" else value, st["cell_center"]))
+        line += [
             Paragraph(esc(subject.get("grade") or "—"), st["cell_center"]),
             Paragraph(esc(subject.get("remark") or ""), st["cell"]),
-        ])
-    if not data["subjects"]:
+        ]
+        rows.append(line)
+    if not subjects:
         rows.append([Paragraph(pick(lang, "No published results.", "Aucun résultat publié."), st["cell"])] + [""] * (len(head) - 1))
-    rows.append([
+    total = [
         Paragraph(f"<b>{pick(lang, 'TOTAL (marks × coef)', 'TOTAL (notes × coef)')}</b>", st["cell"]),
         "",
         Paragraph(f"<b>{fmt_number(data.get('coefficient_total'), 1).rstrip('0').rstrip('.')}</b>", st["cell_center"]),
-        *[
-            Paragraph(f"<b>{fmt_number(sums.get(part)) if sums.get(part) is not None else '—'}</b>", st["cell_center"])
-            for part in ("seq1", "seq2", "exam", "total")
-        ],
-        "",
-        Paragraph(f"<b>{esc(data.get('average_remark') or '')}</b>", st["cell"]),
-    ])
+    ]
+    total += [
+        Paragraph(f"<b>{fmt_number(sums.get(p)) if sums.get(p) is not None else '—'}</b>", st["cell_center"])
+        for p in parts
+    ]
+    total += ["", Paragraph(f"<b>{esc(data.get('average_remark') or '')}</b>", st["cell"])]
+    rows.append(total)
     extra = [("BACKGROUND", (0, -1), (-1, -1), GREEN_FILL), ("SPAN", (0, -1), (1, -1))]
-    if not data["subjects"]:
+    if not subjects:
         extra.append(("SPAN", (0, 1), (-1, 1)))
     return grid_table(rows, [w * width for w in widths], accent=GREEN, header_fill=GREEN_FILL, extra=extra)
 

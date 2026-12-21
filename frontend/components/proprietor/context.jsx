@@ -5,6 +5,7 @@ import { isUniversityInstitution } from "@/lib/academic/period";
 import { useAuthStore } from "@/lib/store/auth";
 import styles from "./proprietor.module.css";
 import { readInstitutionAcademicYears } from "@/lib/academic/current-year";
+import { applyHealthThresholds } from "./analytics";
 import { EMPTY_WORKSPACE, } from "./types";
 const Context = createContext(null);
 async function loadList(path, label, warnings, truncated) {
@@ -58,7 +59,7 @@ export function ProprietorProvider({ children }) {
         const warnings = [];
         const truncated = [];
         const run = async () => {
-            const [students, teachers, memberships, assignments, formMasters, invoices, payments, grades, assessments, classes, streams, subjects, streamAssignments, audit] = await Promise.all([
+            const [students, teachers, memberships, assignments, formMasters, invoices, payments, grades, assessments, classes, streams, subjects, streamAssignments, audit, applications] = await Promise.all([
                 loadList("/admission/students?limit=1000", "students", warnings, truncated),
                 loadList("/teachers?limit=1000", "staff", warnings, truncated),
                 loadList("/institution/memberships", "staff directory", warnings, truncated),
@@ -73,6 +74,7 @@ export function ProprietorProvider({ children }) {
                 loadList("/academic/subjects?limit=1000", "subjects", warnings, truncated),
                 loadList("/academic/stream-assignments?limit=1000", "class capacity", warnings, truncated),
                 loadList("/audit/logs?limit=200", "audit log", warnings, truncated),
+                loadList("/admission/applications", "admission applications", warnings, truncated),
             ]);
             let inventory = { items: [], purchases: [], expenses: [] };
             try {
@@ -109,11 +111,19 @@ export function ProprietorProvider({ children }) {
                 subjects,
                 streamAssignments,
                 audit,
+                applications,
                 inventory,
                 profile,
                 warnings,
                 truncated,
             };
+            try {
+                const stored = await api.get("/institution/health/thresholds");
+                applyHealthThresholds(stored?.thresholds);
+            }
+            catch {
+                warnings.push("health thresholds");
+            }
             const catalog = await readInstitutionAcademicYears();
             setYears(catalog.years);
             setData(next);

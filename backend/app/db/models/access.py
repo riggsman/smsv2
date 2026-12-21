@@ -294,6 +294,41 @@ class RolePermission(Base):
     )
 
 
+class TenantRolePermission(Base):
+    """One institution's change to a shared (system) role: a permission added (GRANT)
+    or taken away (REVOKE) for that institution only. The shared role stays as it is
+    for every other institution."""
+
+    __tablename__ = "tenant_role_permissions"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    school_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("schools.id", ondelete="CASCADE"), nullable=False
+    )
+    role_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("roles.id", ondelete="CASCADE"), nullable=False
+    )
+    permission_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("permissions.id", ondelete="CASCADE"), nullable=False
+    )
+    effect: Mapped[str] = mapped_column(String(10), nullable=False)  # GRANT | REVOKE
+    updated_by: Mapped[Optional[int]] = mapped_column(
+        Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
+    )
+
+    __table_args__ = (
+        UniqueConstraint(
+            "school_id", "role_id", "permission_id", name="tenant_role_permissions_unique"
+        ),
+        CheckConstraint("effect IN ('GRANT', 'REVOKE')", name="ck_tenant_role_permissions_effect"),
+        Index("idx_tenant_role_permissions_school_role", "school_id", "role_id"),
+    )
+
+
 class UserRole(Base):
     __tablename__ = "user_roles"
 

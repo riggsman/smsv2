@@ -22,6 +22,7 @@ from app.db.models.access import (
     PlatformPermissionPolicy,
     Role,
     RolePermission,
+    TenantRolePermission,
     RoleResourceScope,
     TenantFeatureConfig,
     TenantPermissionPolicy,
@@ -47,6 +48,7 @@ from app.modules.access.service import (
     get_feature_availability,
     invalidate_authorization_cache,
     record_authorization_audit,
+    role_permission_ids_for_school,
 )
 from app.schemas.access import (
     CacheInvalidateRequest,
@@ -820,9 +822,14 @@ async def update_institution_module(
 
 async def _role_for_school(db: AsyncSession, role_id: int, school_id: int) -> Role:
     role = await db.get(Role, role_id)
-    if role is None or role.school_id not in (None, school_id):
+    if role is None or role.school_id not in (None, school_id) or role.role_type == "PLATFORM":
         raise HTTPException(status_code=404, detail="Role not found")
     return role
+
+
+def _is_shared_role(role: Role) -> bool:
+    """A system role shared by every institution; an institution changes it only for itself."""
+    return role.school_id is None
 
 
 def _ensure_custom_role(role: Role, school_id: int) -> None:
@@ -844,6 +851,10 @@ def _role_payload(role: Role, permission_count: Optional[int] = None) -> dict[st
         "is_system": role.is_system,
         "status": role.status,
         "editable": not role.is_system and role.school_id is not None,
+        # Every tenant role's permissions can be set by the institution; for a shared
+        # system role the change applies to this institution only.
+        "permissions_editable": role.role_type != "PLATFORM",
+        "shared": role.school_id is None,
     }
     if permission_count is not None:
         item["permission_count"] = permission_count
@@ -862,23 +873,28 @@ async def list_institution_roles(
         (
             await db.scalars(
                 select(Role)
-                .where((Role.school_id.is_(None)) | (Role.school_id == school_id))
+                .where(
+                    ((Role.school_id.is_(None)) | (Role.school_id == school_id)),
+                    Role.role_type != "PLATFORM",
+                )
                 .order_by(Role.is_system.desc(), Role.name)
             )
         ).all()
     )
-    counts = {
-        role_id: count
-        for role_id, count in (
-            await db.execute(
-                select(RolePermission.role_id, func.count(RolePermission.id)).group_by(
-                    RolePermission.role_id
-                )
+    held = await role_permission_ids_for_school(db, school_id, [role.id for role in roles])
+    customised = {
+        role_id
+        for role_id in (
+            await db.scalars(
+                select(TenantRolePermission.role_id).where(TenantRolePermission.school_id == school_id)
             )
         ).all()
     }
     return {
-        "roles": [_role_payload(role, counts.get(role.id, 0)) for role in roles]
+        "roles": [
+            {**_role_payload(role, len(held.get(role.id, ()))), "customised": role.id in customised}
+            for role in roles
+        ]
     }
 
 
@@ -1053,7 +1069,8 @@ async def list_role_permissions(
     permissions = list(
         (await db.scalars(select(Permission).order_by(Permission.code))).all()
     )
-    assigned = set(
+    school_id = context["school_id"]
+    defaults = set(
         (
             await db.scalars(
                 select(RolePermission.permission_id).where(
@@ -1062,11 +1079,12 @@ async def list_role_permissions(
             )
         ).all()
     )
+    assigned = (await role_permission_ids_for_school(db, school_id, [role.id]))[role.id]
     blockers = await _permission_grant_blockers(
-        db, school_id=context["school_id"], permissions=permissions
+        db, school_id=school_id, permissions=permissions
     )
     return {
-        "role": _role_payload(role),
+        "role": _role_payload(role, len(assigned)),
         "permissions": [
             {
                 "id": permission.id,
@@ -1078,6 +1096,10 @@ async def list_role_permissions(
                 "description": permission.description,
                 "scope_supported": permission.scope_supported,
                 "assigned": permission.id in assigned,
+                # For a shared role: part of the system default, and whether this
+                # institution changed it (granted or revoked).
+                "default": permission.id in defaults,
+                "customised": _is_shared_role(role) and ((permission.id in assigned) != (permission.id in defaults)),
                 "available": permission.id not in blockers,
                 "reason": blockers.get(permission.id),
             }
@@ -1097,6 +1119,8 @@ async def update_role_permissions(
 ):
     _require_institution_admin(context)
     role = await _role_for_school(db, role_id, context["school_id"])
+    if _is_shared_role(role):
+        return await _update_shared_role_permissions(db, role, payload, context, current_user)
     _ensure_custom_role(role, context["school_id"])
     requested_ids = sorted(set(payload.permission_ids))
     permissions = (
@@ -1160,6 +1184,142 @@ async def update_role_permissions(
     )
     await db.commit()
     return {"role": _role_payload(role, len(requested_ids))}
+
+
+async def _requested_permissions(db: AsyncSession, permission_ids: list[int]) -> list[Permission]:
+    requested_ids = sorted(set(permission_ids))
+    permissions = (
+        list((await db.scalars(select(Permission).where(Permission.id.in_(requested_ids)))).all())
+        if requested_ids
+        else []
+    )
+    if len(permissions) != len(requested_ids):
+        raise HTTPException(status_code=400, detail="One or more permissions were not found")
+    return permissions
+
+
+async def _update_shared_role_permissions(
+    db: AsyncSession,
+    role: Role,
+    payload: RolePermissionsUpdateRequest,
+    context: dict[str, Any],
+    current_user: dict[str, Any],
+) -> dict[str, Any]:
+    """Store an institution's version of a shared role as differences from the system
+    default, so later changes to the default still reach the permissions it kept."""
+    school_id = context["school_id"]
+    permissions = await _requested_permissions(db, payload.permission_ids)
+    requested = {permission.id for permission in permissions}
+    defaults = set(
+        (await db.scalars(select(RolePermission.permission_id).where(RolePermission.role_id == role.id))).all()
+    )
+    current = (await role_permission_ids_for_school(db, school_id, [role.id]))[role.id]
+    # Only permissions being added must pass the delegation checks; keeping one is always allowed.
+    added = [permission for permission in permissions if permission.id not in current]
+    blockers = await _permission_grant_blockers(db, school_id=school_id, permissions=added)
+    if blockers:
+        raise HTTPException(
+            status_code=409,
+            detail={
+                "message": "Some permissions cannot be delegated",
+                "permissions": {p.code: blockers[p.id] for p in added if p.id in blockers},
+            },
+        )
+
+    wanted = {pid: "GRANT" for pid in requested - defaults}
+    wanted.update({pid: "REVOKE" for pid in defaults - requested})
+    rows = {
+        row.permission_id: row
+        for row in (
+            await db.scalars(
+                select(TenantRolePermission).where(
+                    TenantRolePermission.school_id == school_id,
+                    TenantRolePermission.role_id == role.id,
+                )
+            )
+        ).all()
+    }
+    for permission_id, row in rows.items():
+        if permission_id not in wanted:
+            await db.delete(row)
+        elif row.effect != wanted[permission_id]:
+            row.effect = wanted[permission_id]
+            row.updated_by = current_user["id"]
+    for permission_id, effect in wanted.items():
+        if permission_id not in rows:
+            db.add(
+                TenantRolePermission(
+                    school_id=school_id,
+                    role_id=role.id,
+                    permission_id=permission_id,
+                    effect=effect,
+                    updated_by=current_user["id"],
+                )
+            )
+
+    await record_authorization_audit(
+        db,
+        actor_id=current_user["id"],
+        action="ROLE_PERMISSIONS_UPDATE",
+        entity_type="role",
+        entity_id=str(role.id),
+        school_id=school_id,
+        previous_value={"permission_ids": sorted(current)},
+        new_value={
+            "permission_ids": sorted(requested),
+            "granted": sorted(pid for pid, effect in wanted.items() if effect == "GRANT"),
+            "revoked": sorted(pid for pid, effect in wanted.items() if effect == "REVOKE"),
+            "scope": "institution",
+        },
+    )
+    await invalidate_authorization_cache(
+        db,
+        school_id=school_id,
+        reason=f"role {role.code} permissions set for institution {school_id} by user {current_user['id']}",
+    )
+    await db.commit()
+    return {"role": {**_role_payload(role, len(requested)), "customised": bool(wanted)}}
+
+
+@router.post("/roles/{role_id}/permissions/reset", tags=["Institution Roles"])
+async def reset_role_permissions(
+    role_id: int,
+    context: dict[str, Any] = Depends(get_tenant_context),
+    current_user: dict[str, Any] = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """Drop this institution's changes to a shared role and use the system default again."""
+    _require_institution_admin(context)
+    school_id = context["school_id"]
+    role = await _role_for_school(db, role_id, school_id)
+    if not _is_shared_role(role):
+        raise HTTPException(status_code=409, detail="Only shared system roles have a system default")
+    rows = (
+        await db.scalars(
+            select(TenantRolePermission).where(
+                TenantRolePermission.school_id == school_id,
+                TenantRolePermission.role_id == role.id,
+            )
+        )
+    ).all()
+    for row in rows:
+        await db.delete(row)
+    await record_authorization_audit(
+        db,
+        actor_id=current_user["id"],
+        action="ROLE_PERMISSIONS_RESET",
+        entity_type="role",
+        entity_id=str(role.id),
+        school_id=school_id,
+        previous_value={"changes": [{"permission_id": r.permission_id, "effect": r.effect} for r in rows]},
+        new_value={"scope": "institution", "changes": []},
+    )
+    await invalidate_authorization_cache(
+        db, school_id=school_id, reason=f"role {role.code} reset for institution {school_id}"
+    )
+    await db.commit()
+    count = await db.scalar(select(func.count(RolePermission.id)).where(RolePermission.role_id == role.id))
+    return {"role": {**_role_payload(role, count or 0), "customised": False}}
 
 
 @router.get("/memberships/{membership_id}/roles", tags=["Institution Roles"])
@@ -2539,14 +2699,9 @@ async def duplicate_institution_role(
     )
     db.add(role)
     await db.flush()
-    permissions = list(
-        (
-            await db.scalars(
-                select(RolePermission.permission_id).where(
-                    RolePermission.role_id == source.id
-                )
-            )
-        ).all()
+    # Copy the source role as this institution has it (including its own changes).
+    permissions = sorted(
+        (await role_permission_ids_for_school(db, context["school_id"], [source.id]))[source.id]
     )
     for permission_id in permissions:
         db.add(RolePermission(role_id=role.id, permission_id=permission_id))

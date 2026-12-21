@@ -170,3 +170,63 @@ class TermLock(Base):
         ),
         Index("idx_term_locks_school_id", "school_id"),
     )
+
+
+class ApprovalStage(Base):
+    """One step of a school's results approval chain, in order. The default for universities is
+    Head of Department -> Faculty Dean -> Examination Officer -> Academic Board / Senate."""
+
+    __tablename__ = "approval_stages"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    school_id: Mapped[int] = mapped_column(Integer, ForeignKey("schools.id", ondelete="CASCADE"), nullable=False)
+    position: Mapped[int] = mapped_column(Integer, nullable=False)
+    name: Mapped[str] = mapped_column(String(80), nullable=False)
+    role_code: Mapped[str] = mapped_column(String(50), nullable=False)
+
+    __table_args__ = (UniqueConstraint("school_id", "position", name="approval_stages_position_unique"),)
+
+
+class ResultBatch(Base):
+    """The marks of one subject for one class, stream and period, moving through the approval
+    chain: DRAFT -> UNDER_REVIEW (stage n) -> APPROVED -> PUBLISHED; RETURNED goes back for
+    correction; WITHHELD stops publication."""
+
+    __tablename__ = "result_batches"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    school_id: Mapped[int] = mapped_column(Integer, ForeignKey("schools.id", ondelete="RESTRICT"), nullable=False)
+    academic_year: Mapped[str] = mapped_column(String(20), nullable=False)
+    term: Mapped[int] = mapped_column(Integer, nullable=False)
+    class_id: Mapped[int] = mapped_column(Integer, ForeignKey("classes.id", ondelete="RESTRICT"), nullable=False)
+    stream_id: Mapped[int] = mapped_column(Integer, ForeignKey("streams.id", ondelete="RESTRICT"), nullable=False)
+    subject_id: Mapped[int] = mapped_column(Integer, ForeignKey("subjects.id", ondelete="RESTRICT"), nullable=False)
+    offering_id: Mapped[Optional[int]] = mapped_column(Integer, ForeignKey("course_offerings.id", ondelete="SET NULL"), nullable=True)
+    status: Mapped[str] = mapped_column(String(20), nullable=False, default="DRAFT", server_default="DRAFT")
+    current_stage: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
+    submitted_by: Mapped[Optional[int]] = mapped_column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    submitted_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    published_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
+
+    __table_args__ = (
+        UniqueConstraint("school_id", "academic_year", "term", "class_id", "stream_id", "subject_id",
+                         name="result_batches_group_unique"),
+    )
+
+
+class ResultBatchAction(Base):
+    """Every step taken on a batch, with who, which stage and the comment (append-only)."""
+
+    __tablename__ = "result_batch_actions"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    batch_id: Mapped[int] = mapped_column(Integer, ForeignKey("result_batches.id", ondelete="CASCADE"), nullable=False)
+    stage: Mapped[int] = mapped_column(Integer, nullable=False)
+    action: Mapped[str] = mapped_column(String(20), nullable=False)  # SUBMIT | APPROVE | RETURN | WITHHOLD | PUBLISH | REOPEN
+    actor_id: Mapped[Optional[int]] = mapped_column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    comment: Mapped[Optional[str]] = mapped_column(String(1000), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+    __table_args__ = (Index("idx_result_batch_actions_batch", "batch_id"),)

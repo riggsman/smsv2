@@ -8,6 +8,8 @@ import styles from "@/components/proprietor/proprietor.module.css";
 import { isUniversityInstitution } from "@/lib/academic/period";
 import { useAuthStore } from "@/lib/store/auth";
 import { NotesPanel } from "@/components/notes/panel";
+import { StudentAssignmentsPanel } from "@/components/assignments/student-panel";
+import { LibraryReaderPanel } from "@/components/library/reader-panel";
 import { useFamily } from "./context";
 import { useGreeting } from "@/lib/greeting";
 import { tx } from "@/lib/i18n/translate";
@@ -499,6 +501,14 @@ function Children() {
 export function FamilyHome() {
     return _jsx(Dashboard, {});
 }
+function FamilyLibrary() {
+    const { role, student } = useFamily();
+    return _jsx(LibraryReaderPanel, { studentId: role === "PARENT" ? student?.id : null, canReserve: role === "STUDENT" }, student?.id || "me");
+}
+function FamilyAssignments() {
+    const { role, student } = useFamily();
+    return _jsx(StudentAssignmentsPanel, { studentId: role === "PARENT" ? student?.id : null, canSubmit: role === "STUDENT" }, student?.id || "me");
+}
 export function FamilySection({ section }) {
     const { role } = useFamily();
     const features = useAuthStore((state) => state.authorization?.features);
@@ -524,5 +534,9 @@ export function FamilySection({ section }) {
         return _jsx(Payments, {});
     if (section === "notes")
         return _jsx(NotesPanel, { audience: "student" });
+    if (section === "assignments")
+        return _jsx(FamilyAssignments, {});
+    if (section === "library")
+        return _jsx(FamilyLibrary, {});
     return null;
 }

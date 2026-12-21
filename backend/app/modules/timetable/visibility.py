@@ -78,7 +78,28 @@ async def registered_subject_ids(
     return {subject.id for subject in subjects if _subject_matches_course(subject, keys)}
 
 
-async def scope_for_student(db: AsyncSession, school_id: int, student_id: int) -> StudentTimetableScope:
+async def current_semester(db: AsyncSession, school_id: int, academic_year: str | None) -> int | None:
+    """The semester running today by the school's calendar (2 from the second semester's first day,
+    otherwise 1); None without semester dates."""
+    from datetime import date
+
+    from app.db.models.academic_calendar import AcademicCalendar
+
+    if not academic_year:
+        return None
+    calendar = await db.scalar(select(AcademicCalendar).where(
+        AcademicCalendar.school_id == school_id, AcademicCalendar.academic_year == academic_year))
+    if calendar is None or calendar.semester_1_start_date is None:
+        return None
+    if calendar.semester_2_start_date and date.today() >= calendar.semester_2_start_date:
+        return 2
+    return 1
+
+
+async def scope_for_student(
+    db: AsyncSession, school_id: int, student_id: int, term: int | None = None
+) -> StudentTimetableScope:
+    """term (university): only the courses registered for that semester; None = the whole year."""
     institution = await get_institution_type_code(db, school_id)
     enrollment = await db.scalar(
         select(Enrollment)
@@ -102,6 +123,8 @@ async def scope_for_student(db: AsyncSession, school_id: int, student_id: int) -
         ).all()
         if year:
             rows = [row for row in rows if row.academic_year == year] or rows
+        if term is not None:
+            rows = [row for row in rows if row.term == term]
         keys = {str(row.course_id).strip() for row in rows if row.course_id}
         subjects = (await db.scalars(select(Subject).where(Subject.school_id == school_id))).all()
         return StudentTimetableScope(
@@ -237,8 +260,15 @@ async def visible_lessons_for_student(
     school_id: int,
     student_id: int,
     academic_year: str | None = None,
+    term: int | None = None,
 ) -> list[Timetable]:
+    """A university student's lessons follow their registrations for one semester: term, or the
+    semester running today by the calendar."""
     scope = await scope_for_student(db, school_id, student_id)
+    if scope.mode == "university":
+        term = term or await current_semester(db, school_id, academic_year or scope.academic_year)
+        if term is not None:
+            scope = await scope_for_student(db, school_id, student_id, term)
     if academic_year:
         scope.academic_year = academic_year
     stmt = select(Timetable).where(Timetable.school_id == school_id)

@@ -106,7 +106,9 @@ def test_certificate_wording_per_kind():
 
 
 def test_formatting_helpers():
-    assert fmt_money(15000000) == "150 000 XAF"
+    # Amounts are whole francs (CFA has no cents).
+    assert fmt_money(150000) == "150 000 XAF"
+    assert fmt_money(-10000) == "-10 000 XAF"
     assert ordinal(1, "EN") == "1st" and ordinal(12, "EN") == "12th" and ordinal(1, "FR") == "1er"
 
 

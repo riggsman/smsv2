@@ -273,6 +273,29 @@ async def update_platform_class_section(
     return obj
 
 
+async def resolve_branch(db: AsyncSession, tenant: dict, branch_id: Optional[int]) -> Optional[int]:
+    """The campus for a new class or classroom. A branch administrator creates in their own
+    branch (the only one, or one of theirs); others choose any branch of the school or none."""
+    from app.db.models.numbering import SchoolBranch
+
+    scope = tenant.get("branch_ids") if tenant.get("branch_restricted") else None
+    if scope:
+        allowed = [b for b in scope if b]
+        if branch_id is None:
+            if len(allowed) != 1:
+                raise HTTPException(status_code=422, detail="Choose one of your branches")
+            return allowed[0]
+        if branch_id not in allowed:
+            raise HTTPException(status_code=403, detail="You can only create records in your own branches")
+        return branch_id
+    if branch_id is None:
+        return None
+    branch = await db.get(SchoolBranch, branch_id)
+    if branch is None or branch.school_id != tenant["school_id"]:
+        raise HTTPException(status_code=422, detail="Choose a branch of this school")
+    return branch_id
+
+
 # ============================================================
 # CLASSES
 # ============================================================
@@ -293,18 +316,21 @@ async def create_class(
     section = await require_active_class_section(db, payload.section)
     class_form = await require_active_class_form(db, payload.cycle, payload.name)
 
-    # Check duplicate class name + level within school
+    branch_id = await resolve_branch(db, tenant, payload.branch_id)
+    # A class name and level are unique per campus (branch). Checked without the branch
+    # filter so a branch administrator cannot duplicate another campus's class silently.
     existing = await db.execute(
         select(Class).where(
             and_(
                 Class.school_id == school_id,
                 Class.name == class_form.name,
                 Class.level == level,
+                Class.branch_id.is_(None) if branch_id is None else Class.branch_id == branch_id,
             )
-        )
+        ).execution_options(skip_branch_scope=True)
     )
     if existing.scalar_one_or_none():
-        raise HTTPException(status_code=409, detail="Class with this name and level already exists")
+        raise HTTPException(status_code=409, detail="Class with this name and level already exists at this campus")
 
     obj = Class(
         school_id=school_id,
@@ -312,6 +338,7 @@ async def create_class(
         level=level,
         name=class_form.name,
         cycle=class_form.cycle,
+        branch_id=branch_id,
     )
     db.add(obj)
     await db.commit()
@@ -573,6 +600,7 @@ async def create_classroom(
         name=payload.name,
         capacity=payload.capacity,
         block=payload.block,
+        branch_id=await resolve_branch(db, tenant, payload.branch_id),
     )
     db.add(obj)
     await db.commit()

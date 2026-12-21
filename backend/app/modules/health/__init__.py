@@ -1,0 +1,1 @@
+"""School health thresholds."""

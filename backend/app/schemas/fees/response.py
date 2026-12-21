@@ -26,6 +26,9 @@ class InvoiceResponse(BaseModel):
     student_id: Optional[int] = None
     academic_year: str
     total_amount: int
+    # Fees before adjustments and the net of approved adjustments (total = gross - adjustment).
+    gross_amount: Optional[int] = None
+    adjustment_amount: int = 0
     paid_amount: int
     balance: int
     status: str
@@ -47,10 +50,13 @@ class InvoiceDetailResponse(BaseModel):
     class_display: str
     academic_year: str
     total_amount: int
+    gross_amount: Optional[int] = None
+    adjustment_amount: int = 0
     paid_amount: int
     balance: int
     status: str
     items: list[InvoiceItemResponse]
+    adjustments: list[dict] = []
     created_at: datetime
 
 

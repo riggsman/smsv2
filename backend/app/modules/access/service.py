@@ -23,6 +23,7 @@ from app.db.models.access import (
     PlatformPermissionPolicy,
     Role,
     RolePermission,
+    TenantRolePermission,
     RoleResourceScope,
     TenantFeatureConfig,
     TenantPermissionPolicy,
@@ -430,6 +431,38 @@ async def _feature_states(
     return states, module_states, features, modules
 
 
+async def role_permission_ids_for_school(
+    db: AsyncSession, school_id: Optional[int], role_ids: list[int]
+) -> dict[int, set[int]]:
+    """Permission ids each role holds in one institution: the role's own permissions,
+    plus what the institution granted to a shared role, minus what it revoked."""
+    result: dict[int, set[int]] = {role_id: set() for role_id in role_ids}
+    if not role_ids:
+        return result
+    for role_id, permission_id in (
+        await db.execute(
+            select(RolePermission.role_id, RolePermission.permission_id).where(
+                RolePermission.role_id.in_(role_ids)
+            )
+        )
+    ).all():
+        result[role_id].add(permission_id)
+    if school_id is not None:
+        for row in (
+            await db.scalars(
+                select(TenantRolePermission).where(
+                    TenantRolePermission.school_id == school_id,
+                    TenantRolePermission.role_id.in_(role_ids),
+                )
+            )
+        ).all():
+            if row.effect == "GRANT":
+                result[row.role_id].add(row.permission_id)
+            else:
+                result[row.role_id].discard(row.permission_id)
+    return result
+
+
 async def _role_codes_and_grants(
     db: AsyncSession,
     *,
@@ -457,18 +490,21 @@ async def _role_codes_and_grants(
 
     grants: set[str] = set()
     if role_ids:
-        grants = set(
-            (
-                await db.scalars(
-                    select(Permission.code)
-                    .join(RolePermission, RolePermission.permission_id == Permission.id)
-                    .where(
-                        RolePermission.role_id.in_(role_ids),
-                        Permission.status == "ACTIVE",
+        # Each role as this institution configured it (shared roles may carry changes).
+        school_id = membership.school_id if membership is not None else user.school_id
+        by_role = await role_permission_ids_for_school(db, school_id, role_ids)
+        permission_ids = set().union(*by_role.values()) if by_role else set()
+        if permission_ids:
+            grants = set(
+                (
+                    await db.scalars(
+                        select(Permission.code).where(
+                            Permission.id.in_(permission_ids),
+                            Permission.status == "ACTIVE",
+                        )
                     )
-                )
-            ).all()
-        )
+                ).all()
+            )
     return role_codes, grants
 
 

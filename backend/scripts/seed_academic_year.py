@@ -26,6 +26,7 @@ from app.modules.numbering.service import generate_registration_number
 from app.db.models.attendance import StudentAttendance, Timetable
 from app.db.models.enrollment import Enrollment
 from app.db.models.fees import FeeStructure, Invoice, Payment, Receipt
+from app.modules.fees.adjustments import recalculate_invoice
 from app.db.models.identity import School, Student, Teacher, User
 from app.db.models.promotion import AuditLog
 from app.db.models.teachers import FormMaster, TeacherAssignment
@@ -82,7 +83,7 @@ async def main() -> None:
             raise SystemExit("Principal or bursar user is missing.")
 
         form_one = await session.scalar(
-            select(Class).where(Class.school_id == SCHOOL_ID, Class.name == FORM_ONE, Class.level == "SECONDARY")
+            select(Class).where(Class.school_id == SCHOOL_ID, Class.name == FORM_ONE, Class.level == "SECONDARY", Class.branch_id.is_(None))
         )
         if form_one is None:
             raise SystemExit("Form 1 is missing.")
@@ -91,7 +92,7 @@ async def main() -> None:
             raise SystemExit("Stream A is missing.")
 
         upper = await session.scalar(
-            select(Class).where(Class.school_id == SCHOOL_ID, Class.name == UPPER_SIXTH, Class.level == "SECONDARY")
+            select(Class).where(Class.school_id == SCHOOL_ID, Class.name == UPPER_SIXTH, Class.level == "SECONDARY", Class.branch_id.is_(None))
         )
         if upper is None:
             upper = Class(school_id=SCHOOL_ID, section="EN", level="SECONDARY", name=UPPER_SIXTH, cycle="2nd Cycle")
@@ -292,6 +293,7 @@ async def main() -> None:
                     student_id=student.id,
                     academic_year=YEAR,
                     total_amount=total,
+                    gross_amount=total,
                     paid_amount=0,
                     balance=total,
                     status="UNPAID",
@@ -339,17 +341,11 @@ async def main() -> None:
                 )
             ).all()
             paid = sum(item.amount for item in confirmed)
-            invoice.total_amount = total
+            # Fees before adjustments; approved discounts and scholarships (seed_fee_adjustments)
+            # are applied by the same calculation the API uses.
+            invoice.gross_amount = total
             invoice.paid_amount = paid
-            invoice.balance = total - paid
-            if paid <= 0:
-                invoice.status = "UNPAID"
-            elif paid < total:
-                invoice.status = "PARTIAL"
-            elif paid == total:
-                invoice.status = "PAID"
-            else:
-                invoice.status = "OVERPAID"
+            await recalculate_invoice(session, invoice)
 
         await invoice_for(first, form_one.id, "REC-2026-00001", 30_000)
         upper_total = sum(amount for _, amount in fee_plan[upper.id])

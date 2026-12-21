@@ -10,6 +10,13 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
+const RULE_LABELS = {
+    WINDOW: "Registration closed",
+    CAPACITY: "Course full",
+    PREREQUISITE: "Prerequisite",
+    CREDIT_LIMIT: "Credit limit",
+};
+
 export default function UniversityEnrollments() {
     const user = useAuthStore((state) => state.user);
     const university = isUniversityInstitution(user?.institutionTypeCode);
@@ -19,6 +26,7 @@ export default function UniversityEnrollments() {
     const [courses, setCourses] = useState([]);
     const [error, setError] = useState(null);
     const [busyCode, setBusyCode] = useState(null);
+    const [failedRules, setFailedRules] = useState(null);
 
     const load = async () => {
         if (!university)
@@ -50,6 +58,7 @@ export default function UniversityEnrollments() {
     const register = async (course) => {
         setBusyCode(course.code);
         setError(null);
+        setFailedRules(null);
         try {
             await api.post("/university/course-enrollments", {
                 course_id: course.code,
@@ -60,7 +69,11 @@ export default function UniversityEnrollments() {
             await load();
         }
         catch (caught) {
-            setError(caught.message || "Unable to register");
+            const rules = caught?.details?.failed_rules;
+            if (Array.isArray(rules) && rules.length)
+                setFailedRules({ course: course.code, rules });
+            else
+                setError(caught.message || "Unable to register");
         }
         finally {
             setBusyCode(null);
@@ -95,6 +108,12 @@ export default function UniversityEnrollments() {
             _jsx("p", { className: "text-gray-600", children: "Register for the courses you are taking. Your timetable, notes and results use only these courses. Unregistering hides the course, and earlier marks stay on record without counting in your average." }),
         ] }),
         error && _jsx(Alert, { variant: "destructive", children: _jsx(AlertDescription, { children: error }) }),
+        failedRules && _jsx(Alert, { variant: "destructive", children: _jsxs(AlertDescription, { children: [
+            _jsx("p", { className: "font-medium", children: `You cannot register for ${failedRules.course} yet:` }),
+            _jsx("ul", { className: "mt-1 list-disc pl-5", children: failedRules.rules.map((rule) => _jsxs("li", { children: [
+                _jsx("span", { className: "font-mono text-xs", children: RULE_LABELS[rule.rule] || rule.rule }), " — ", rule.message,
+            ] }, rule.rule)) }),
+        ] }) }),
         _jsxs(Card, { children: [
             _jsx(CardHeader, { children: _jsx(CardTitle, { children: "Period" }) }),
             _jsxs(CardContent, { className: "grid gap-4 md:grid-cols-2", children: [

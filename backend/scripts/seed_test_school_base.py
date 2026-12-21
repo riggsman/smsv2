@@ -411,6 +411,7 @@ async def _classes(session) -> dict[str, Class]:
                 Class.school_id == SCHOOL_ID,
                 Class.name == name,
                 Class.level == "SECONDARY",
+                Class.branch_id.is_(None),
             )
         )
         if row is None:
@@ -506,6 +507,33 @@ async def _enrollments(
     await session.flush()
 
 
+async def _subscription(session) -> None:
+    """The same Legacy Active plan the subscription migration gave existing schools,
+    so the Subscription page shows a plan. An existing subscription is left alone."""
+    from datetime import datetime, timedelta, timezone
+
+    from app.db.models.subscriptions import SubscriptionPlan, TenantSubscription
+
+    if await session.scalar(select(TenantSubscription).where(TenantSubscription.school_id == SCHOOL_ID)):
+        return
+    plan = await session.scalar(select(SubscriptionPlan).where(SubscriptionPlan.code == "LEGACY_ACTIVE"))
+    if plan is None:
+        print("  skip subscription: plan LEGACY_ACTIVE is missing (apply the reference seed)")
+        return
+    now = datetime.now(timezone.utc)
+    session.add(
+        TenantSubscription(
+            school_id=SCHOOL_ID,
+            plan_id=plan.id,
+            status="ACTIVE",
+            starts_at=now - timedelta(days=1),
+            expires_at=now + timedelta(days=plan.duration_days or 3650),
+        )
+    )
+    await session.flush()
+    print("  create subscription LEGACY_ACTIVE")
+
+
 async def _advance_sequences(session) -> None:
     for table in ("schools", "users", "teachers", "students"):
         await session.execute(
@@ -539,6 +567,7 @@ async def main() -> None:
         stream = await _stream(session)
         await _subjects(session)
         await _enrollments(session, stream, classes, (first, second))
+        await _subscription(session)
         await _advance_sequences(session)
 
         await session.commit()

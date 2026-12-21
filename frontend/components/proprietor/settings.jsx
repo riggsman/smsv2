@@ -3,6 +3,7 @@ import { useProprietor } from "./context";
 import styles from "./proprietor.module.css";
 import { HEALTH, PASS_PERCENT } from "./analytics";
 import { Card, CardHead, DetailGrid, Empty, PageHead } from "./ui";
+import { HealthThresholdsCard } from "./health-thresholds";
 export function SettingsView() {
     const { data } = useProprietor();
     const profile = data.profile;
@@ -19,14 +20,5 @@ export function SettingsView() {
                                     { label: "Motto", value: profile.motto || "—" },
                                     { label: "Language", value: profile.language },
                                     { label: "Timezone", value: profile.timezone },
-                                ] }))] }), _jsxs(Card, { children: [_jsx(CardHead, { title: "Health thresholds in use", subtitle: "Applied to the school health indicator until the school stores its own limits" }), _jsx(DetailGrid, { rows: [
-                                    { label: "Academic result is good", value: `${HEALTH.passGood}% pass rate or higher` },
-                                    { label: "Academic result to monitor", value: `${HEALTH.passWatch}% to ${HEALTH.passGood - 1}%` },
-                                    { label: "Student pass mark", value: `${PASS_PERCENT}%` },
-                                    { label: "Fee collection is good", value: `${HEALTH.collectionGood}% or higher` },
-                                    { label: "Fee collection to monitor", value: `${HEALTH.collectionWatch}% to ${HEALTH.collectionGood - 1}%` },
-                                    { label: "Class capacity alert", value: `${HEALTH.capacityAlert}% full` },
-                                    { label: "Subject alert", value: `Pass rate under ${HEALTH.subjectAlert}% with at least ${HEALTH.subjectSample} scores` },
-                                    { label: "Access", value: "Read only. No fee approvals or record edits." },
-                                ] })] })] })] }));
+                                ] }))] }), _jsx(HealthThresholdsCard, {})] })] }));
 }

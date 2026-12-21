@@ -40,6 +40,13 @@ from app.modules.academic_structure import (
 from app.modules.curriculum import router as curriculum_router
 from app.modules.teachers import router as teachers_router
 from app.modules.admission import router as admission_router
+from app.modules.health.router import router as health_router
+from app.modules.assignments.router import router as assignments_router
+from app.modules.library.router import router as library_router
+from app.modules.branches.router import router as branches_router
+from app.modules.offerings.router import router as offerings_router
+from app.modules.results.router import router as results_router
+from app.modules.admission.applications import public_router as applications_public_router, router as applications_router
 from app.modules.class_list.router import router as class_list_router
 from app.modules.branding.router import institution_router as branding_institution_router
 from app.modules.branding.router import platform_router as branding_platform_router
@@ -61,6 +68,7 @@ from app.modules.transcripts import router as transcripts_router
 from app.modules.performance.router import router as performance_router
 from app.modules.attendance import router as attendance_router
 from app.modules.fees import router as fees_router
+from app.modules.fees.adjustments_router import router as fee_adjustments_router
 from app.modules.inventory import router as inventory_router
 from app.modules.promotion import router as promotion_router
 from app.modules.notifications import (
@@ -241,12 +249,21 @@ def create_app() -> FastAPI:
     app.include_router(curriculum_router, prefix="/api/v1/curriculum", tags=["Curriculum"])
     app.include_router(teachers_router, prefix="/api/v1/teachers", tags=["Teachers"])
     app.include_router(admission_router, prefix="/api/v1/admission", tags=["Admission"])
+    app.include_router(applications_router, prefix="/api/v1/admission", tags=["Admission"])
+    app.include_router(health_router, prefix="/api/v1/institution", tags=["Institution Configuration"])
+    app.include_router(assignments_router, prefix="/api/v1/assignments", tags=["Assignments"])
+    app.include_router(library_router, prefix="/api/v1/library", tags=["Library"])
+    app.include_router(branches_router, prefix="/api/v1/institution", tags=["Institution Branches"])
+    app.include_router(offerings_router, prefix="/api/v1/academic", tags=["Courses"])
+    app.include_router(results_router, prefix="/api/v1/academics", tags=["Results approval"])
+    app.include_router(applications_public_router, prefix="/api/v1/public", tags=["Admission"])
     app.include_router(class_list_router, prefix="/api/v1/class-lists", tags=["Class List"])
     app.include_router(academics_router, prefix="/api/v1/academics", tags=["Academics"])
     app.include_router(transcripts_router, prefix="/api/v1/academics", tags=["Academics"])
     app.include_router(performance_router, prefix="/api/v1/academics", tags=["Academics"])
     app.include_router(attendance_router, prefix="/api/v1/attendance", tags=["Attendance"])
     app.include_router(fees_router, prefix="/api/v1/fees", tags=["Fees"])
+    app.include_router(fee_adjustments_router, prefix="/api/v1/fees", tags=["Fees"])
     app.include_router(inventory_router, prefix="/api/v1/inventory", tags=["Inventory"])
     app.include_router(promotion_router, prefix="/api/v1/promotion", tags=["Promotion"])
     app.include_router(notifications_router, prefix="/api/v1/notifications", tags=["Notifications"])

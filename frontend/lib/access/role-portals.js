@@ -16,6 +16,9 @@ const DEFINITIONS = {
             { section: "operations", label: "School Operations", group: "OVERSIGHT & ADMINISTRATION", feature: "academic_management" },
             { section: "timetable", label: "School Timetable", group: "OVERSIGHT & ADMINISTRATION", feature: "timetable" },
             { section: "documents", label: "Documents", href: "/documents", group: "OVERSIGHT & ADMINISTRATION", feature: "students" },
+            { section: "applications", label: "Admission applications", href: "/admission/applications", group: "SCHOOL LEADERSHIP", feature: "students" },
+            { section: "library", label: "Library", href: "/library", group: "OVERSIGHT & ADMINISTRATION", feature: "library" },
+            { section: "fees", label: "Invoices & discounts", href: "/fees/invoices", group: "OVERSIGHT & ADMINISTRATION", feature: "finance" },
         ],
         extras: [
             { prefix: "/admission", feature: "students" },
@@ -24,6 +27,7 @@ const DEFINITIONS = {
             { prefix: "/academics/term-locks", feature: "academic_management" },
             { prefix: "/attendance", feature: "attendance" },
             { prefix: "/fees/structures", feature: "finance" },
+            { prefix: "/fees/invoices", feature: "finance" },
             { prefix: "/timetable/schedule", feature: "timetable" },
         ],
     },
@@ -40,8 +44,12 @@ const DEFINITIONS = {
             { section: "timetable", label: "Timetable & Classes", group: "SCHOOL COORDINATION", feature: "timetable" },
             { section: "reports", label: "Operational Reports", group: "SCHOOL COORDINATION", feature: "reporting" },
             { section: "documents", label: "Documents", href: "/documents", group: "SCHOOL COORDINATION", feature: "students" },
+            { section: "applications", label: "Admission applications", href: "/admission/applications", group: "ACADEMIC SUPERVISION", feature: "students" },
+            { section: "library", label: "Library", href: "/library", group: "SCHOOL COORDINATION", feature: "library" },
         ],
         extras: [
+            { prefix: "/admission/applications", feature: "students" },
+            { prefix: "/library", feature: "library" },
             { prefix: "/attendance", feature: "attendance" },
             { prefix: "/timetable/schedule", feature: "timetable" },
             { prefix: "/documents", feature: "students" },
@@ -58,6 +66,7 @@ const DEFINITIONS = {
             { section: "students", label: "Student Fee Accounts", group: "FINANCE WORKSPACE", feature: "finance" },
             { section: "reports", label: "Financial Reports", group: "FINANCE ADMINISTRATION", feature: "reporting" },
             { section: "operations", label: "Finance Operations", group: "FINANCE ADMINISTRATION", feature: "finance" },
+            { section: "fees", label: "Invoices & discounts", href: "/fees/invoices", group: "FINANCE WORKSPACE", feature: "finance" },
         ],
         extras: [
             { prefix: "/fees/cash-payments", feature: "finance" },
@@ -76,6 +85,7 @@ const DEFINITIONS = {
             { section: "attendance", label: "Class Attendance", group: "TEACHING & ASSESSMENT", feature: "attendance" },
             { section: "marks", label: "Assessments & Results", group: "TEACHING & ASSESSMENT", feature: "academic_management" },
             { section: "notes", label: "Class notes", group: "TEACHING & ASSESSMENT", feature: "teacher_notes" },
+            { section: "assignments", label: "Assignments", group: "TEACHING & ASSESSMENT", feature: "assignments" },
             { section: "documents", label: "Report cards & transcripts", href: "/documents", group: "TEACHING & ASSESSMENT", feature: "transcripts" },
         ],
         extras: [
@@ -98,7 +108,9 @@ const DEFINITIONS = {
             { section: "results", label: "My Results", group: "ACADEMICS", feature: "academic_management" },
             { section: "cards", label: "Report Cards", group: "ACADEMICS", feature: "academic_management" },
             { section: "notes", label: "Class notes", group: "ACADEMICS", feature: "teacher_notes" },
+            { section: "assignments", label: "Assignments", group: "ACADEMICS", feature: "assignments" },
             { section: "attendance", label: "My Attendance", group: "SCHOOL LIFE", feature: "attendance" },
+            { section: "library", label: "Library", group: "SCHOOL LIFE", feature: "library" },
         ],
         extras: [
             { prefix: "/student/performance", feature: "academic_management" },
@@ -114,6 +126,8 @@ const DEFINITIONS = {
             { section: "children", label: "My Children", group: "MY CHILDREN", feature: "dashboard" },
             { section: "results", label: "Results", group: "ACADEMICS", feature: "academic_management" },
             { section: "cards", label: "Report Cards", group: "ACADEMICS", feature: "academic_management" },
+            { section: "assignments", label: "Assignments", group: "ACADEMICS", feature: "assignments" },
+            { section: "library", label: "Library", group: "ACADEMICS", feature: "library" },
             { section: "attendance", label: "Attendance", group: "ACADEMICS", feature: "attendance" },
             { section: "timetable", label: "Timetable", group: "ACADEMICS", feature: "timetable" },
             { section: "fees", label: "School Fees", group: "FINANCE", feature: "finance" },
@@ -140,6 +154,8 @@ export function portalLinks(role) {
 export function portalHome(role) {
     if (role === "PROPRIETOR")
         return "/proprietor";
+    if (role === "LIBRARIAN")
+        return "/library";
     if (isPortalRole(role) || isFamilyRole(role))
         return "/portal";
     return "/dashboard";

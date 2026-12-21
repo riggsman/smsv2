@@ -144,11 +144,12 @@ def fmt_number(value: Any, digits: int = 2) -> str:
     return str(value)
 
 
-def fmt_money(cents: Optional[int], currency: str = "XAF") -> str:
-    """Amounts are stored in cents; show whole francs with thin grouping."""
-    amount = (cents or 0) / 100
-    whole = f"{amount:,.0f}".replace(",", " ")
-    return f"{whole} {currency}"
+def fmt_money(amount: Optional[int], currency: str = "XAF") -> str:
+    """Amounts are whole francs (CFA has no cents): fee structures, invoices and payments
+    all store francs. Show them with thin grouping, e.g. 73 000 XAF; negatives keep a sign."""
+    value = int(amount or 0)
+    whole = f"{abs(value):,}".replace(",", " ")
+    return f"{'-' if value < 0 else ''}{whole} {currency}"
 
 
 def ordinal(value: Optional[int], language: str = "EN") -> str:

@@ -40,3 +40,6 @@ async def get_db() -> AsyncSession:
             yield session
         finally:
             await session.close()
+
+# Registers the branch-isolation query hook (see app/core/branch_scope.py).
+import app.core.branch_scope  # noqa: E402,F401

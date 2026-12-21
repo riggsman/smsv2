@@ -52,6 +52,7 @@ class ClassResponse(BaseModel):
     level: str
     name: str
     cycle: Optional[str]
+    branch_id: Optional[int] = None
     created_at: datetime
     updated_at: datetime
 
@@ -75,6 +76,7 @@ class ClassroomResponse(BaseModel):
     name: str
     capacity: int
     block: Optional[str]
+    branch_id: Optional[int] = None
     created_at: datetime
     updated_at: datetime
 

@@ -568,6 +568,9 @@ async def approve_grade(
         raise HTTPException(status_code=403, detail="Insufficient permissions")
 
     school_id = tenant["school_id"]
+    from app.modules.results.router import refuse_if_chain
+
+    await refuse_if_chain(db, school_id)
     grade = await db.get(Grade, grade_id)
     if not grade or grade.school_id != school_id:
         raise HTTPException(status_code=404, detail="Grade not found")

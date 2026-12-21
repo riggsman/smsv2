@@ -110,6 +110,9 @@ async def publish_assessment(
 ):
     """Publish one assessment's marks to students. Idempotent. Role: PRINCIPAL | SCHOOL_ADMIN."""
     _require_publisher(current_user)
+    from app.modules.results.router import refuse_if_chain
+
+    await refuse_if_chain(db, tenant["school_id"])
     school_id = tenant["school_id"]
     assessment = await db.get(Assessment, assessment_id)
     if assessment is None or assessment.school_id != school_id:
@@ -144,6 +147,9 @@ async def publish_assessments_bulk(
 ):
     """Publish unpublished assessments for a class and term, across all streams by default."""
     _require_publisher(current_user)
+    from app.modules.results.router import refuse_if_chain
+
+    await refuse_if_chain(db, tenant["school_id"])
     school_id = tenant["school_id"]
 
     academic_year = payload.academic_year

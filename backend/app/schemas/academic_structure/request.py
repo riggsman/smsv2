@@ -38,6 +38,7 @@ class ClassCreateRequest(BaseModel):
     level: str = Field(..., description="PRIMARY | SECONDARY | UNIVERSITY")
     name: str = Field(..., min_length=1, description="Platform class form name")
     cycle: str = Field(..., min_length=1, max_length=50, description="Platform class form cycle")
+    branch_id: Optional[int] = Field(default=None, description="Campus (school branch); empty = main campus")
 
 
 class ClassUpdateRequest(BaseModel):
@@ -61,6 +62,7 @@ class ClassroomCreateRequest(BaseModel):
     name: str = Field(..., min_length=1, description="Classroom name (e.g., Room 4)")
     capacity: int = Field(..., ge=1, description="Classroom capacity")
     block: Optional[str] = None
+    branch_id: Optional[int] = Field(default=None, description="Campus (school branch); empty = main campus")
 
 
 class ClassroomUpdateRequest(BaseModel):

@@ -38,7 +38,8 @@ class ApiError extends Error {
 /** X-Tenant-Scope while a platform administrator works inside one tenant. */
 async function tenantScopeHeaders() {
     const { scopeHeaders } = await import("@/lib/platform-scope");
-    return scopeHeaders();
+    const { branchHeaders } = await import("@/lib/branch");
+    return { ...branchHeaders(), ...scopeHeaders() };
 }
 async function noteMaintenance(status, body) {
     if (status !== 503 || body?.error?.code !== "MAINTENANCE_MODE")

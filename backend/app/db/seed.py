@@ -125,18 +125,32 @@ async def seed_demo() -> None:
 
     from scripts import (
         seed_academic_year,
+        seed_admission_applications,
+        seed_assignments,
+        seed_branches,
+        seed_fee_adjustments,
         seed_inventory,
+        seed_library,
         seed_report_cards,
         seed_test_school_base,
         seed_test_school_classes,
+        seed_test_university,
+        seed_test_university_year,
     )
 
     try:
         await seed_test_school_base.main()
         await seed_test_school_classes.main()
         await seed_academic_year.main()
+        await seed_fee_adjustments.main()
+        await seed_admission_applications.main()
+        await seed_assignments.main()
         await seed_report_cards.main()
         await seed_inventory.main()
+        await seed_library.main()
+        await seed_branches.main()
+        await seed_test_university.main()
+        await seed_test_university_year.main()
     finally:
         # bootstrap runs this in its own event loop before uvicorn starts, so
         # release pooled connections that belong to this loop.

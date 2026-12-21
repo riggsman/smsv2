@@ -25,7 +25,8 @@ from app.db.models.academic_structure import Class, Stream
 from app.db.models.admission import StudentProfile
 from app.db.models.identity import Student, User
 from app.db.models.enrollment import Enrollment
-from app.db.models.fees import FeeStructure, Invoice, Payment, Receipt
+from app.db.models.fees import FeeAdjustment, FeeStructure, Invoice, Payment, Receipt
+from app.modules.fees.adjustments import gross_of, payload as adjustment_payload, settle
 from app.schemas.fees import (
     FeeStructureCreateRequest,
     FeeStructureUpdateRequest,
@@ -438,6 +439,8 @@ async def create_invoice(
         student_id=student_id,
         academic_year=academic_year,
         total_amount=total_amount,
+        gross_amount=total_amount,
+        adjustment_amount=0,
         paid_amount=0,
         balance=total_amount,
         status="UNPAID" if total_amount > 0 else "PAID",
@@ -535,10 +538,22 @@ async def get_invoice(
         class_display=display,
         academic_year=obj.academic_year,
         total_amount=obj.total_amount,
+        gross_amount=gross_of(obj),
+        adjustment_amount=obj.adjustment_amount or 0,
         paid_amount=obj.paid_amount,
         balance=obj.balance,
         status=obj.status,
         items=items,
+        adjustments=[
+            adjustment_payload(a)
+            for a in (
+                await db.scalars(
+                    select(FeeAdjustment)
+                    .where(FeeAdjustment.invoice_id == obj.id, FeeAdjustment.status.in_(("APPROVED", "PENDING")))
+                    .order_by(FeeAdjustment.created_at)
+                )
+            ).all()
+        ],
         created_at=obj.created_at,
     )
 
@@ -589,11 +604,7 @@ async def record_cash_payment(
 
     # Update invoice
     invoice.paid_amount += payload.amount
-    invoice.balance -= payload.amount
-    if invoice.balance <= 0:
-        invoice.status = "PAID"
-    elif invoice.paid_amount > 0:
-        invoice.status = "PARTIAL"
+    settle(invoice)
 
     await db.commit()
     await db.refresh(obj)
@@ -842,11 +853,7 @@ async def momo_callback(
         invoice = await db.get(Invoice, payment.invoice_id)
         if invoice:
             invoice.paid_amount += payment.amount
-            invoice.balance -= payment.amount
-            if invoice.balance <= 0:
-                invoice.status = "PAID"
-            elif invoice.paid_amount > 0:
-                invoice.status = "PARTIAL"
+            settle(invoice)
 
         receipt = await _ensure_fee_receipt(db, payment)
         await db.commit()

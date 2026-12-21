@@ -203,7 +203,7 @@ async def create_student(
     tenant: dict = Depends(get_tenant_context),
 ):
     """Create a student. Role: SCHOOL_ADMIN | PRINCIPAL."""
-    if current_user["role"] not in ("SUPER_ADMIN", "SCHOOL_ADMIN", "PRINCIPAL"):
+    if current_user["role"] not in ("SUPER_ADMIN", "SCHOOL_ADMIN", "PRINCIPAL", "REGISTRAR"):
         raise HTTPException(status_code=403, detail="Insufficient permissions")
 
     school_id = tenant["school_id"]
@@ -751,7 +751,7 @@ async def create_parent_link(
         school_id=school_id,
         parent_id=payload.parent_id,
         student_id=payload.student_id,
-        relationship=payload.relationship,
+        relationship_type=payload.relationship.upper(),
         verified=False,
     )
     db.add(obj)
@@ -790,7 +790,7 @@ async def admission_wizard(
     tenant: dict = Depends(get_tenant_context),
 ):
     """Admission wizard: create student + enrollment + auto-invoice in one transaction (FR-4.9)."""
-    if current_user["role"] not in ("SUPER_ADMIN", "SCHOOL_ADMIN", "PRINCIPAL"):
+    if current_user["role"] not in ("SUPER_ADMIN", "SCHOOL_ADMIN", "PRINCIPAL", "REGISTRAR"):
         raise HTTPException(status_code=403, detail="Insufficient permissions")
 
     school_id = tenant["school_id"]
@@ -878,6 +878,8 @@ async def admission_wizard(
         student_id=student.id,
         academic_year=payload.academic_year,
         total_amount=total_amount,
+        gross_amount=total_amount,
+        adjustment_amount=0,
         paid_amount=0,
         balance=total_amount,
         status="UNPAID" if total_amount > 0 else "PAID",
@@ -892,7 +894,7 @@ async def admission_wizard(
                 school_id=school_id,
                 parent_id=payload.parent_id,
                 student_id=student.id,
-                relationship=payload.relationship,
+                relationship_type=payload.relationship.upper(),
                 verified=False,
             )
             db.add(link)

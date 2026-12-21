@@ -10,12 +10,15 @@ export const navItems = [
     { key: "institution-settings", label: "Configuration", href: "/institution/settings", icon: Settings2, feature: "administration", group: "INSTITUTION SETUP" },
     { key: "institution-members", label: "Members", href: "/institution/memberships", icon: UsersRound, feature: "administration", group: "INSTITUTION SETUP" },
     { key: "students", label: "Students", href: "/admission", icon: Users, feature: "students", group: "PEOPLE" },
+    { key: "admission-applications", label: "Applications", href: "/admission/applications", icon: ClipboardList, feature: "students", group: "PEOPLE" },
     { key: "teachers", label: "Teachers", href: "/teachers", icon: UserRound, feature: "staff", group: "PEOPLE" },
     { key: "classes", label: "Classes", href: "/academic", icon: Building2, feature: "academic_management", group: "ACADEMIC OPERATIONS" },
     { key: "grades", label: "Grades", href: "/academics", icon: BookOpen, feature: "academic_management", group: "ACADEMIC OPERATIONS" },
     { key: "attendance", label: "Attendance", href: "/attendance", icon: Clock, feature: "attendance", group: "ACADEMIC OPERATIONS" },
     { key: "timetable", label: "Timetable", href: "/timetable/personal", icon: Calendar, feature: "timetable", group: "ACADEMIC OPERATIONS" },
     { key: "teacher-marks", label: "Mark Registration", href: "/teacher/marks", icon: Pencil, feature: "academic_management", group: "TEACHING & EVALUATION" },
+    { key: "university-courses", label: "Courses & Offerings", href: "/university/courses", icon: Layers, feature: "academic_management", group: "ACADEMIC OPERATIONS" },
+    { key: "results-approval", label: "Results Approval", href: "/university/results-approval", icon: ClipboardCheck, feature: "academic_management", group: "TEACHING & EVALUATION" },
     { key: "principal-approvals", label: "Mark Approvals", href: "/principal/approvals", icon: ClipboardCheck, feature: "academic_management", group: "TEACHING & EVALUATION" },
     { key: "term-locks", label: "Term Locks", href: "/academics/term-locks", icon: Lock, feature: "academic_management", group: "TEACHING & EVALUATION" },
     { key: "fees", label: "Invoices", href: "/fees/invoices", icon: CreditCard, feature: "finance", group: "INSTITUTION SERVICES" },
@@ -25,6 +28,7 @@ export const navItems = [
     { key: "promotion", label: "Promotion", href: "/promotion", icon: TrendingUp, feature: "academic_management", group: "INSTITUTION SERVICES" },
     { key: "transcripts", label: "Transcripts", href: "/transcripts", icon: FileText, feature: "transcripts", group: "INSTITUTION SERVICES" },
     { key: "documents", label: "Documents", href: "/documents", icon: FileText, feature: "students", group: "INSTITUTION SERVICES" },
+    { key: "library", label: "Library", href: "/library", icon: BookOpen, feature: "library", group: "INSTITUTION SERVICES" },
     { key: "student-performance", label: "My Performance", href: "/student/performance", icon: FileText, feature: "transcripts", group: "PERSONAL" },
     { key: "reports", label: "Reports", href: "/reports", icon: FileText, feature: "reporting", group: "ADMINISTRATION" },
     { key: "audit", label: "Audit", href: "/audit", icon: ShieldAlert, feature: "administration", group: "ADMINISTRATION" },
@@ -84,7 +88,13 @@ const portalIcons = {
     children: Users,
     fees: Wallet,
     documents: FileText,
+    applications: ClipboardList,
+    assignments: ClipboardCheck,
+    library: BookOpen,
 };
+const CHAIN_ROLES = ["HEAD_OF_DEPARTMENT", "FACULTY_DEAN", "EXAMINATION_OFFICER", "ACADEMIC_BOARD_SENATE"];
+const UNIVERSITY_COURSE_ROLES = ["SCHOOL_ADMIN", "PRINCIPAL", "INSTITUTION_ADMIN", "REGISTRAR", ...CHAIN_ROLES, "LECTURER"];
+const RESULTS_APPROVAL_ROLES = ["SCHOOL_ADMIN", "PRINCIPAL", "INSTITUTION_ADMIN", ...CHAIN_ROLES, "LECTURER"];
 export function portalNavItems(role) {
     if (!isPortalRole(role) && !isFamilyRole(role))
         return [];
@@ -119,6 +129,7 @@ export function getNavItems(userType, role, availableFeatures, navigation, insti
     let items = platformNavItems;
     if (userType !== "PLATFORM") {
         const canManageInstitution = role === "SCHOOL_ADMIN" || role === "PRINCIPAL";
+        const university = isUniversityInstitution(institutionType);
         const restricted = new Set([
             "institution-features",
             "institution-roles",
@@ -137,10 +148,21 @@ export function getNavItems(userType, role, availableFeatures, navigation, insti
                 return role === "BURSAR";
             if (item.key === "student-performance")
                 return role === "STUDENT";
+            if (role === "LIBRARIAN")
+                return item.key === "library";
+            if (item.key === "library")
+                return ["SCHOOL_ADMIN", "PRINCIPAL", "VICE_PRINCIPAL", "INSTITUTION_ADMIN"].includes(role ?? "");
+            if (item.key === "admission-applications")
+                return ["SCHOOL_ADMIN", "PRINCIPAL", "VICE_PRINCIPAL", "INSTITUTION_ADMIN", "REGISTRAR"].includes(role ?? "");
             if (item.key === "teacher-marks")
                 return role === "TEACHER";
+            if (item.key === "university-courses")
+                return university && UNIVERSITY_COURSE_ROLES.includes(role ?? "");
+            if (item.key === "results-approval")
+                return university && RESULTS_APPROVAL_ROLES.includes(role ?? "");
+            // A university approves marks through the results approval chain instead.
             if (item.key === "principal-approvals")
-                return role === "PRINCIPAL" || role === "SCHOOL_ADMIN" || role === "INSTITUTION_ADMIN";
+                return !university && (role === "PRINCIPAL" || role === "SCHOOL_ADMIN" || role === "INSTITUTION_ADMIN");
             return !restricted.has(item.key) || canManageInstitution;
         });
     }
@@ -169,6 +191,10 @@ export function getNavItems(userType, role, availableFeatures, navigation, insti
             "platform-timetables",
             "platform-features",
             "platform-backups",
+            "admission-applications",
+            "library",
+            "university-courses",
+            "results-approval",
         ]);
         const locallyManaged = items.filter((item) => locallyManagedKeys.has(item.key) &&
             !byKey.has(item.key) &&

@@ -2,7 +2,7 @@
 
 from datetime import date, datetime
 from typing import Optional
-from sqlalchemy import String, Text, Integer, Date, DateTime, ForeignKey, Index, UniqueConstraint, func
+from sqlalchemy import String, Text, Integer, Date, DateTime, ForeignKey, Index, Numeric, UniqueConstraint, func
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base
@@ -45,6 +45,10 @@ class Invoice(Base):
     period_start: Mapped[Optional[date]] = mapped_column(Date, nullable=True)
     period_end: Mapped[Optional[date]] = mapped_column(Date, nullable=True)
     total_amount: Mapped[int] = mapped_column(Integer, nullable=False)  # XAF cents
+    # Fees before adjustments, and the net of approved adjustments (reductions minus charges).
+    # total_amount = gross_amount - adjustment_amount.
+    gross_amount: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
+    adjustment_amount: Mapped[int] = mapped_column(Integer, default=0, server_default="0", nullable=False)
     paid_amount: Mapped[int] = mapped_column(Integer, default=0)
     balance: Mapped[int] = mapped_column(Integer, default=0)
     status: Mapped[str] = mapped_column(String(20), default="UNPAID")  # UNPAID | PARTIAL | PAID | OVERPAID
@@ -174,4 +178,36 @@ class PaymentOtpChallenge(Base):
 
     __table_args__ = (
         Index("idx_payment_otp_user", "school_id", "user_id"),
+    )
+
+
+class FeeAdjustment(Base):
+    """A discount, scholarship, waiver or exemption that lowers a student's fees, or a
+    charge (library fine) that raises them. Only APPROVED adjustments change the invoice."""
+
+    __tablename__ = "fee_adjustments"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    school_id: Mapped[int] = mapped_column(Integer, ForeignKey("schools.id", ondelete="RESTRICT"), nullable=False)
+    student_id: Mapped[int] = mapped_column(Integer, ForeignKey("students.id", ondelete="RESTRICT"), nullable=False)
+    invoice_id: Mapped[int] = mapped_column(Integer, ForeignKey("invoices.id", ondelete="RESTRICT"), nullable=False)
+    academic_year: Mapped[str] = mapped_column(String(20), nullable=False)
+    kind: Mapped[str] = mapped_column(String(20), nullable=False)  # DISCOUNT | SCHOLARSHIP | WAIVER | EXEMPTION | LIBRARY_FINE
+    fee_type: Mapped[Optional[str]] = mapped_column(String(30), nullable=True)  # None = whole invoice
+    mode: Mapped[str] = mapped_column(String(10), nullable=False)  # PERCENT | AMOUNT
+    value: Mapped[float] = mapped_column(Numeric(12, 2), nullable=False)
+    amount: Mapped[int] = mapped_column(Integer, nullable=False)  # XAF, worked out when requested
+    reason: Mapped[str] = mapped_column(String(500), nullable=False)
+    reference: Mapped[Optional[str]] = mapped_column(String(120), nullable=True)
+    status: Mapped[str] = mapped_column(String(20), nullable=False, default="PENDING", server_default="PENDING")
+    requested_by: Mapped[Optional[int]] = mapped_column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    decided_by: Mapped[Optional[int]] = mapped_column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    decided_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    decision_note: Mapped[Optional[str]] = mapped_column(String(500), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
+
+    __table_args__ = (
+        Index("idx_fee_adjustments_school_student", "school_id", "student_id"),
+        Index("idx_fee_adjustments_invoice", "invoice_id"),
     )

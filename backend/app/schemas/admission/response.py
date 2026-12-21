@@ -1,6 +1,6 @@
 """Admission response schemas."""
 
-from pydantic import BaseModel
+from pydantic import AliasChoices, BaseModel, Field
 from datetime import datetime
 from typing import Optional
 
@@ -68,11 +68,12 @@ class ParentLinkResponse(BaseModel):
     school_id: int
     parent_id: int
     student_id: int
-    relationship: str
+    # Stored as parent_links.relationship_type; the API keeps the name "relationship".
+    relationship: str = Field(validation_alias=AliasChoices("relationship_type", "relationship"))
     verified: bool
     created_at: datetime
 
-    model_config = {"from_attributes": True}
+    model_config = {"from_attributes": True, "populate_by_name": True}
 
 
 class AdmissionWizardResponse(BaseModel):

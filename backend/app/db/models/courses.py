@@ -3,7 +3,7 @@
 from datetime import datetime
 from typing import Optional
 
-from sqlalchemy import Boolean, DateTime, ForeignKey, Index, Integer, String, Text, UniqueConstraint, func
+from sqlalchemy import Boolean, DateTime, ForeignKey, Index, Integer, String, Text, UniqueConstraint, func, text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db.base import Base
@@ -76,3 +76,39 @@ class CourseOffering(Base):
             name="course_offerings_school_course_period_group_unique",
         ),
     )
+
+
+class OfferingTeacher(Base):
+    """A lecturer on an offering. At most one active PRIMARY (partial unique index); an offering
+    needs exactly one to become ACTIVE. Ending or replacing keeps the row as history."""
+
+    __tablename__ = "offering_teachers"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    school_id: Mapped[int] = mapped_column(Integer, ForeignKey("schools.id", ondelete="RESTRICT"), nullable=False)
+    offering_id: Mapped[int] = mapped_column(Integer, ForeignKey("course_offerings.id", ondelete="CASCADE"), nullable=False)
+    teacher_id: Mapped[int] = mapped_column(Integer, ForeignKey("teachers.id", ondelete="RESTRICT"), nullable=False)
+    role: Mapped[str] = mapped_column(String(20), nullable=False)  # PRIMARY | ASSISTANT | SUPPORTING
+    status: Mapped[str] = mapped_column(String(20), nullable=False, default="ACTIVE", server_default="ACTIVE")
+    started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    ended_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    end_reason: Mapped[Optional[str]] = mapped_column(String(300), nullable=True)
+
+    __table_args__ = (
+        Index("idx_offering_teachers_offering", "offering_id"),
+        Index("offering_teachers_one_primary", "offering_id", unique=True,
+              postgresql_where=text("role = 'PRIMARY' AND status = 'ACTIVE'")),
+    )
+
+
+class CoursePrerequisite(Base):
+    """A course that must be passed before registering for another (no cycles)."""
+
+    __tablename__ = "course_prerequisites"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    school_id: Mapped[int] = mapped_column(Integer, ForeignKey("schools.id", ondelete="RESTRICT"), nullable=False)
+    course_id: Mapped[int] = mapped_column(Integer, ForeignKey("courses.id", ondelete="CASCADE"), nullable=False)
+    requires_course_id: Mapped[int] = mapped_column(Integer, ForeignKey("courses.id", ondelete="CASCADE"), nullable=False)
+
+    __table_args__ = (UniqueConstraint("course_id", "requires_course_id", name="course_prerequisites_pair_unique"),)

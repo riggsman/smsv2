@@ -3,7 +3,7 @@
 from datetime import datetime
 from decimal import Decimal
 from typing import Optional, List
-from sqlalchemy import String, Integer, Numeric, Text, DateTime, ForeignKey, Index, UniqueConstraint, func
+from sqlalchemy import String, Integer, Numeric, Text, DateTime, ForeignKey, Index, UniqueConstraint, func, text
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
 from app.db.base import Base
@@ -18,12 +18,18 @@ class Class(Base):
     level: Mapped[str] = mapped_column(String(30), nullable=False)  # PRIMARY | SECONDARY | UNIVERSITY
     name: Mapped[str] = mapped_column(String(50), nullable=False)  # Form 1, 6e, Terminale
     cycle: Mapped[Optional[str]] = mapped_column(String(50), nullable=True)
+    # The campus the class runs at (school_branches); None = the main campus.
+    branch_id: Mapped[Optional[int]] = mapped_column(
+        Integer, ForeignKey("school_branches.id", ondelete="RESTRICT"), nullable=True
+    )
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
 
     __table_args__ = (
         Index("idx_classes_school_id", "school_id"),
-        UniqueConstraint("school_id", "name", "level", name="classes_school_name_level_unique"),
+        # One class of a name and level per campus.
+        Index("classes_school_branch_name_level_unique", "school_id", func.coalesce(text("branch_id"), 0),
+              "name", "level", unique=True),
     )
 
     school = relationship("School")
@@ -70,6 +76,9 @@ class Classroom(Base):
     name: Mapped[str] = mapped_column(String(50), nullable=False)  # Room 4
     capacity: Mapped[int] = mapped_column(Integer, nullable=False)
     block: Mapped[Optional[str]] = mapped_column(String(20), nullable=True)
+    branch_id: Mapped[Optional[int]] = mapped_column(
+        Integer, ForeignKey("school_branches.id", ondelete="RESTRICT"), nullable=True
+    )
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
 

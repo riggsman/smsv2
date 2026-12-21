@@ -79,7 +79,7 @@ async def main() -> None:
 
         classes = {}
         for name in (FORM_ONE, FORM_TWO):
-            row = await one(session, Class, Class.school_id == SCHOOL_ID, Class.name == name, Class.level == "SECONDARY")
+            row = await one(session, Class, Class.school_id == SCHOOL_ID, Class.name == name, Class.level == "SECONDARY", Class.branch_id.is_(None))
             if row is None:
                 raise SystemExit(f"Missing class {name}. This seed does not create classes or users.")
             classes[name] = row

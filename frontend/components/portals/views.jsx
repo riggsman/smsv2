@@ -9,6 +9,7 @@ import { isUniversityInstitution } from "@/lib/academic/period";
 import { useAuthStore } from "@/lib/store/auth";
 import { portalLinks } from "@/lib/access/role-portals";
 import { NotesPanel } from "@/components/notes/panel";
+import { TeacherAssignmentsPanel } from "@/components/assignments/teacher-panel";
 import { usePortal } from "./context";
 import { useGreeting } from "@/lib/greeting";
 const DAY = ["", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
@@ -103,6 +104,8 @@ export function PortalSection({ section }) {
         return _jsx(ClassesSection, {});
     if (section === "notes")
         return _jsx(NotesPanel, { audience: "teacher", assignments: portal.data.assignments, classes: portal.data.classes, subjects: portal.data.subjects, streams: portal.data.streams });
+    if (section === "assignments")
+        return _jsx(TeacherAssignmentsPanel, { assignments: portal.data.assignments, classes: portal.data.classes, subjects: portal.data.subjects, streams: portal.data.streams });
     return null;
 }
 function StudentsSection() {

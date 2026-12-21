@@ -77,11 +77,33 @@ def render_invoice(branding: Branding, data: dict, qr_value: Optional[str] = Non
     period = ""
     if data.get("period_start") or data.get("period_end"):
         period = f" ({fmt_date(data.get('period_start'), lang)} – {fmt_date(data.get('period_end'), lang)})"
-    story.append(_amounts([
-        (pick(lang, "School fees", "Frais de scolarité") + period, fmt_money(data.get("total"))),
+    adjustments = data.get("adjustments") or []
+    kinds = {
+        "DISCOUNT": pick(lang, "Discount", "Remise"),
+        "SCHOLARSHIP": pick(lang, "Scholarship", "Bourse"),
+        "WAIVER": pick(lang, "Waiver", "Dispense"),
+        "EXEMPTION": pick(lang, "Exemption", "Exonération"),
+        "LIBRARY_FINE": pick(lang, "Library fine", "Amende de bibliothèque"),
+    }
+    lines = []
+    if adjustments:
+        lines.append((pick(lang, "School fees", "Frais de scolarité") + period, fmt_money(data.get("gross"))))
+        for item in adjustments:
+            what = kinds.get(item["kind"], item["kind"].title())
+            if item.get("percent") is not None:
+                what += f" {item['percent']:g}%"
+            if item.get("fee_type"):
+                what += f" ({item['fee_type'].title()})"
+            what += f": {item['label']}"
+            lines.append((what, fmt_money(item["amount"])))
+        lines.append((pick(lang, "Total due", "Total à payer"), fmt_money(data.get("total"))))
+    else:
+        lines.append((pick(lang, "School fees", "Frais de scolarité") + period, fmt_money(data.get("total"))))
+    lines += [
         (pick(lang, "Amount paid", "Montant payé"), fmt_money(data.get("paid"))),
         (pick(lang, "Balance due", "Reste à payer"), fmt_money(data.get("balance"))),
-    ], st, width))
+    ]
+    story.append(_amounts(lines, st, width))
 
     payments = data.get("payments") or []
     if payments:

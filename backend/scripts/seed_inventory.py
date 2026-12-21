@@ -89,7 +89,7 @@ async def main() -> None:
         classes: dict[str, Class] = {}
         for name in (FORM_ONE, UPPER_SIXTH):
             row = await session.scalar(
-                select(Class).where(Class.school_id == SCHOOL_ID, Class.name == name, Class.level == "SECONDARY")
+                select(Class).where(Class.school_id == SCHOOL_ID, Class.name == name, Class.level == "SECONDARY", Class.branch_id.is_(None))
             )
             if row is None:
                 raise SystemExit(f"{name} is missing. Run the academic-year seed first.")

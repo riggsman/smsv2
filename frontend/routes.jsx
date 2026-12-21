@@ -10,6 +10,9 @@ const HomePage = lazy(() => import("@/app/page.jsx"));
 const LoginPage = lazy(() => import("@/app/(auth)/login/page.jsx"));
 const RegisterPage = lazy(() => import("@/app/(auth)/register/page.jsx"));
 const VerifyDocumentPage = lazy(() => import("@/app/verify/page.jsx"));
+const PublicApplyPage = lazy(() => import("@/app/apply/page.jsx"));
+const ApplicationsPage = lazy(() => import("@/app/(app)/admission/applications/page.jsx"));
+const LibraryPage = lazy(() => import("@/app/(app)/library/page.jsx"));
 const DocumentsPage = lazy(() => import("@/app/(app)/documents/page.jsx"));
 const DashboardPage = lazy(() => import("@/app/(app)/dashboard/page.jsx"));
 const AcademicPage = lazy(() => import("@/app/(app)/academic/page.jsx"));
@@ -76,6 +79,8 @@ const TimetablePage = lazy(() => import("@/app/(app)/timetable/personal/page.jsx
 const TimetableSchedulePage = lazy(() => import("@/app/(app)/timetable/schedule/page.jsx"));
 const TranscriptsPage = lazy(() => import("@/app/(app)/transcripts/page.jsx"));
 const EnrollmentsPage = lazy(() => import("@/app/(app)/university/enrollments/page.jsx"));
+const UniversityCoursesPage = lazy(() => import("@/app/(app)/university/courses/page.jsx"));
+const ResultsApprovalPage = lazy(() => import("@/app/(app)/university/results-approval/page.jsx"));
 
 function RequireAuth() {
   const token = useAuthStore((state) => state.accessToken);
@@ -113,6 +118,8 @@ export default function AppRoutes() {
       <Route path="/register" element={<RegisterPage />} />
       {/* Public: opened by the QR code on generated documents. */}
       <Route path="/:tenantCode/verify/:token" element={<VerifyDocumentPage />} />
+      {/* Public: online admission application for one school. */}
+      <Route path="/apply/:tenantCode" element={<PublicApplyPage />} />
       <Route element={<RequireAuth />}>
         <Route element={<Frame layout={AppLayout} />}>
           <Route path="/dashboard" element={<DashboardPage />} />
@@ -121,6 +128,8 @@ export default function AppRoutes() {
           <Route path="/academics" element={<AcademicsPage />} />
           <Route path="/academics/term-locks" element={<TermLocksPage />} />
           <Route path="/admission" element={<AdmissionPage />} />
+          <Route path="/admission/applications" element={<ApplicationsPage />} />
+          <Route path="/library" element={<LibraryPage />} />
           <Route path="/attendance" element={<AttendancePage />} />
           <Route path="/audit" element={<AuditPage />} />
           <Route path="/fees/cash-payments" element={<CashPaymentsPage />} />
@@ -168,6 +177,8 @@ export default function AppRoutes() {
           <Route path="/transcripts" element={<TranscriptsPage />} />
           <Route path="/documents" element={<DocumentsPage />} />
           <Route path="/university/enrollments" element={<EnrollmentsPage />} />
+          <Route path="/university/courses" element={<UniversityCoursesPage />} />
+          <Route path="/university/results-approval" element={<ResultsApprovalPage />} />
           <Route element={<Frame layout={PortalLayout} />}>
             <Route path="/portal" element={<PortalHomePage />} />
             <Route path="/portal/:section" element={<PortalSectionPage />} />

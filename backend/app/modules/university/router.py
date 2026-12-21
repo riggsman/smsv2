@@ -81,6 +81,17 @@ async def enroll_course(
     )
     if existing is not None and existing.status == "ACTIVE":
         raise HTTPException(status_code=409, detail="Already enrolled in this course")
+    if payload.status == "ACTIVE":
+        from app.modules.offerings.router import registration_problems
+
+        problems = await registration_problems(db, school_id, student_id, str(payload.course_id),
+                                               payload.academic_year, payload.term)
+        if problems:
+            raise HTTPException(status_code=422, detail={
+                "code": "REGISTRATION_RULES",
+                "message": "; ".join(p["message"] for p in problems),
+                "details": {"failed_rules": problems},
+            })
     if existing is not None:
         existing.status = "ACTIVE"
         await db.commit()
@@ -273,6 +284,7 @@ async def personal_timetable(
     current_user: dict = Depends(get_current_user),
     tenant: dict = Depends(get_tenant_context),
     academic_year: Optional[str] = Query(None),
+    term: Optional[int] = Query(None, ge=1, le=3, description="University semester; default: the current one"),
 ):
     """Personalized timetable (SRS v1.2).
     - Students: see Class+Stream subjects (Primary/Secondary) or enrolled courses (University)
@@ -296,7 +308,7 @@ async def personal_timetable(
         if not student_obj:
             raise HTTPException(status_code=404, detail="Student profile not found")
         from app.modules.timetable.visibility import visible_lessons_for_student
-        timetable_entries = await visible_lessons_for_student(db, school_id, student_obj.id, academic_year)
+        timetable_entries = await visible_lessons_for_student(db, school_id, student_obj.id, academic_year, term)
         return [
             {
                 "id": t.id,

@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { MemberBranchesCard } from "@/components/branches/member-branches";
 const SCOPE_TYPES = [
     "TENANT",
     "FACULTY",
@@ -312,5 +313,5 @@ export default function InstitutionMembershipsPage() {
                                                                         : tx("common.not-required") }), _jsx(Button, { type: "button", variant: "outline", size: "sm", onClick: () => removeScope(index), children: tx("common.remove") })] }, `${entry.permission_id}-${entry.scope_type}-${index}`));
                                                     }) })), _jsx(Button, { type: "button", onClick: saveScopes, disabled: savingScopes, children: savingScopes
                                                         ? tx("common.saving")
-                                                        : tx("roles.save-scopes") })] })] }))] })) })] }))] }));
+                                                        : tx("roles.save-scopes") })] })] }))] })) })] })), _jsx(MemberBranchesCard, { member: roleMember })] }));
 }
